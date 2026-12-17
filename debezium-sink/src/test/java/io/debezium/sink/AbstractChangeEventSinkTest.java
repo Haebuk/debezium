@@ -10,6 +10,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.apache.kafka.connect.data.Schema;
 import org.apache.kafka.connect.data.SchemaBuilder;
@@ -18,9 +20,12 @@ import org.apache.kafka.connect.sink.SinkRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import io.debezium.connector.common.UUIDUtils;
 import io.debezium.data.Envelope;
+import io.debezium.dlq.ErrorReporters;
 import io.debezium.doc.FixFor;
 import io.debezium.metadata.CollectionId;
+import io.debezium.openlineage.ConnectorContext;
 import io.debezium.sink.batch.Batch;
 
 class AbstractChangeEventSinkTest {
@@ -74,6 +79,8 @@ class AbstractChangeEventSinkTest {
         sink.forceFlush();
 
         assertThat(sink.writtenBatches).isEmpty();
+        assertThat(sink.filteredRecords).hasSize(1);
+        assertThat(sink.filteredRecords.get(0).isSchemaChange()).isTrue();
     }
 
     @FixFor("debezium/dbz#1185")
@@ -90,6 +97,8 @@ class AbstractChangeEventSinkTest {
         sink.forceFlush();
 
         assertThat(sink.writtenBatches).isEmpty();
+        assertThat(sink.filteredRecords).hasSize(1);
+        assertThat(sink.filteredRecords.get(0).isDelete()).isTrue();
     }
 
     @FixFor("debezium/dbz#1185")
@@ -107,6 +116,7 @@ class AbstractChangeEventSinkTest {
 
         assertThat(sink.writtenBatches).hasSize(1);
         assertThat(sink.writtenBatches.get(0).get(0).record().isDelete()).isTrue();
+        assertThat(sink.filteredRecords).isEmpty();
     }
 
     @FixFor("debezium/dbz#1185")
@@ -118,6 +128,8 @@ class AbstractChangeEventSinkTest {
         sink.forceFlush();
 
         assertThat(sink.writtenBatches).isEmpty();
+        assertThat(sink.filteredRecords).hasSize(1);
+        assertThat(sink.filteredRecords.get(0).isTruncate()).isTrue();
     }
 
     @FixFor("debezium/dbz#1185")
@@ -130,6 +142,44 @@ class AbstractChangeEventSinkTest {
 
         assertThat(sink.writtenBatches).hasSize(1);
         assertThat(sink.writtenBatches.get(0).get(0).record().isTruncate()).isTrue();
+        assertThat(sink.filteredRecords).isEmpty();
+    }
+
+    @Test
+    void putShouldSkipRecordWithoutResolvableCollection() {
+        sink = new TestChangeEventSink(config.withCollectionNamingStrategy((record, collectionNameFormat) -> null));
+
+        sink.put(List.of(createFlatSinkRecord((byte) 1, "John")));
+        sink.forceFlush();
+
+        assertThat(sink.writtenBatches).isEmpty();
+        assertThat(sink.filteredRecords).hasSize(1);
+    }
+
+    @Test
+    void putShouldSkipTombstoneWhenPrimaryKeyModeIsRecordValue() {
+        sink = new TestChangeEventSink(config
+                .withDeleteEnabled(true)
+                .withPrimaryKeyMode(SinkConnectorConfig.PrimaryKeyMode.RECORD_VALUE)
+                .withPrimaryKeyFields(Set.of("id")));
+
+        final SinkRecord tombstone = new SinkRecord("topic", 0, createKeySchema(), new Struct(createKeySchema()).put("id", (byte) 1), null, null, 0);
+
+        sink.put(List.of(tombstone));
+        sink.forceFlush();
+
+        assertThat(sink.writtenBatches).isEmpty();
+        assertThat(sink.filteredRecords).hasSize(1);
+        assertThat(sink.filteredRecords.get(0).isTombstone()).isTrue();
+    }
+
+    @Test
+    void putShouldNotReportWrittenRecordsAsFiltered() {
+        sink.put(List.of(createFlatSinkRecord((byte) 1, "John"), createFlatSinkRecord((byte) 2, "Jane")));
+        sink.forceFlush();
+
+        assertThat(sink.writtenBatches).isNotEmpty();
+        assertThat(sink.filteredRecords).isEmpty();
     }
 
     @FixFor("debezium/dbz#1185")
@@ -152,6 +202,21 @@ class AbstractChangeEventSinkTest {
         List<Batch> batches = sink.forcePoll();
         assertThat(batches).hasSize(1);
         assertThat(batches.get(0)).hasSize(1);
+    }
+
+    @Test
+    void forceFlushShouldNotExceedBatchSizeForLeftoverOfLargePut() {
+        sink = new TestChangeEventSink(config.withBatchSize(2));
+
+        // put() hands out one full batch, the remaining three records stay buffered until the forced flush
+        consumeAndFlush(List.of(
+                createFlatSinkRecord((byte) 1, "John"),
+                createFlatSinkRecord((byte) 2, "Jane"),
+                createFlatSinkRecord((byte) 3, "Jack"),
+                createFlatSinkRecord((byte) 4, "Jill"),
+                createFlatSinkRecord((byte) 5, "Joe")));
+
+        assertThat(sink.writtenBatches).extracting(Batch::size).containsExactly(2, 2, 1);
     }
 
     // --- Buffer mode tests ---
@@ -275,14 +340,21 @@ class AbstractChangeEventSinkTest {
     static class TestChangeEventSink extends AbstractChangeEventSink {
 
         final List<Batch> writtenBatches = new ArrayList<>();
+        final List<DebeziumSinkRecord> filteredRecords = new ArrayList<>();
 
         TestChangeEventSink(SinkConnectorConfig config) {
-            super(config);
+            super(config, ErrorReporters.nop(),
+                    new ConnectorContext("Dummy", AbstractChangeEventSink.class.getName(), "-1", "1.0", UUIDUtils.generateNewUUID(), Map.of()));
         }
 
         @Override
         protected void doWriteBatch(Batch batch) {
             writtenBatches.add(batch);
+        }
+
+        @Override
+        protected void recordFiltered(DebeziumSinkRecord record) {
+            filteredRecords.add(record);
         }
 
         @Override
@@ -327,7 +399,7 @@ class AbstractChangeEventSinkTest {
     private static SinkRecord createTruncateSinkRecord() {
         Schema sourceSchema = SchemaBuilder.struct().field("ts_ms", Schema.INT64_SCHEMA).build();
         Schema envelopeSchema = SchemaBuilder.struct()
-                .name("server1.schema.table.Envelope")
+                .name("server1.schema.collectionId.Envelope")
                 .field(Envelope.FieldName.SOURCE, sourceSchema)
                 .field(Envelope.FieldName.OPERATION, Schema.STRING_SCHEMA)
                 .field(Envelope.FieldName.TIMESTAMP, Schema.OPTIONAL_INT64_SCHEMA)

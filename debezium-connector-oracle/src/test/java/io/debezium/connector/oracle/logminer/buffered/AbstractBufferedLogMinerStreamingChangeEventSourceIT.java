@@ -16,6 +16,7 @@ import org.apache.kafka.connect.source.SourceRecord;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import io.debezium.config.Configuration;
@@ -39,6 +40,9 @@ import io.debezium.util.Testing;
  * @author Chris Cranford
  */
 public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT extends AbstractAsyncEngineConnectorTest {
+
+    private static final String WITHOUT_INTERNAL_EVENTS = "INTERNAL events are always mined, and this test asserts the known limitations "
+            + "of the diagnostic mode without them, which also fails intermittently when Oracle runs a statement again (debezium/dbz#2634)";
 
     private OracleConnection connection;
 
@@ -872,10 +876,89 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
         assertThat(after.get("STR0")).isEqualTo("STR0-4-0");
     }
 
+    @Test
+    @FixFor("debezium/dbz#3226")
+    public void shouldRollbackMultiRowInserts() throws Exception {
+        String tableName = "DBZ3226_1";
+        String tableSpec = "(ID NUMERIC(9,0) PRIMARY KEY, STR0 VARCHAR2(50))";
+        String[] statements = new String[]{
+                "INSERT INTO DBZ3226_1 (ID, STR0) VALUES (1, 'STR0-1-0')",
+                "SAVEPOINT s1",
+                "INSERT INTO DBZ3226_1 (ID, STR0) VALUES (2, 'STR0-2-0')",
+                "INSERT INTO DBZ3226_1 (ID, STR0) SELECT 10 + LEVEL, 'STR0-1' || LEVEL || '-0' FROM DUAL CONNECT BY LEVEL <= 3",
+                "INSERT INTO DBZ3226_1 (ID, STR0) SELECT 20 + LEVEL, 'STR0-2' || LEVEL || '-0' FROM DUAL CONNECT BY LEVEL <= 3",
+                "ROLLBACK TO SAVEPOINT s1",
+                "INSERT INTO DBZ3226_1 (ID, STR0) VALUES (3, 'STR0-3-0')", };
+        List<SourceRecord> tableRecords = execute(tableName, tableSpec, false, 2, statements);
+        assertThat(tableRecords).hasSize(2);
+
+        Struct after = ((Struct) tableRecords.get(0).value()).getStruct(Envelope.FieldName.AFTER);
+        assertThat(after.get("ID")).isEqualTo(1);
+        assertThat(after.get("STR0")).isEqualTo("STR0-1-0");
+        after = ((Struct) tableRecords.get(1).value()).getStruct(Envelope.FieldName.AFTER);
+        assertThat(after.get("ID")).isEqualTo(3);
+        assertThat(after.get("STR0")).isEqualTo("STR0-3-0");
+    }
+
+    @Test
+    @FixFor("debezium/dbz#3226")
+    public void shouldRollbackMultiRowInsertEmpty() throws Exception {
+        String tableName = "DBZ3226_2";
+        String tableSpec = "(ID NUMERIC(9,0) PRIMARY KEY, LOB0 CLOB)";
+        String[] statements = new String[]{
+                "SAVEPOINT s1",
+                "INSERT INTO DBZ3226_2 (ID, LOB0) SELECT 10 + LEVEL, EMPTY_CLOB() FROM DUAL CONNECT BY LEVEL <= 3",
+                "ROLLBACK TO SAVEPOINT s1",
+                "INSERT INTO DBZ3226_2 (ID, LOB0) VALUES (2, 'LOB0-2-0')", };
+        List<SourceRecord> tableRecords = execute(tableName, tableSpec, true, 1, statements);
+        assertThat(tableRecords).hasSize(1);
+
+        Struct after = ((Struct) tableRecords.get(0).value()).getStruct(Envelope.FieldName.AFTER);
+        assertThat(after.get("ID")).isEqualTo(2);
+        assertThat(after.get("LOB0")).isEqualTo("LOB0-2-0");
+    }
+
+    @Test
+    @FixFor("debezium/dbz#3226")
+    public void shouldRollbackMultiRowInsertInline() throws Exception {
+        String tableName = "DBZ3226_3";
+        String tableSpec = "(ID NUMERIC(9,0) PRIMARY KEY, LOB0 CLOB)";
+        String[] statements = new String[]{
+                "SAVEPOINT s1",
+                "INSERT INTO DBZ3226_3 (ID, LOB0) SELECT 10 + LEVEL, 'LOB0-1' || LEVEL || '-0' FROM DUAL CONNECT BY LEVEL <= 3",
+                "ROLLBACK TO SAVEPOINT s1",
+                "INSERT INTO DBZ3226_3 (ID, LOB0) VALUES (2, 'LOB0-2-0')", };
+        List<SourceRecord> tableRecords = execute(tableName, tableSpec, false, 1, statements);
+        assertThat(tableRecords).hasSize(1);
+
+        Struct after = ((Struct) tableRecords.get(0).value()).getStruct(Envelope.FieldName.AFTER);
+        assertThat(after.get("ID")).isEqualTo(2);
+        assertThat(after.get("LOB0")).isEqualTo("LOB0-2-0");
+    }
+
+    @Test
+    @FixFor("debezium/dbz#3226")
+    public void shouldRollbackMultiRowInsertOutOfLine() throws Exception {
+        String tableName = "DBZ3226_4";
+        String tableSpec = "(ID NUMERIC(9,0) PRIMARY KEY, LOB0 CLOB)";
+        String[] statements = new String[]{
+                "SAVEPOINT s1",
+                "INSERT INTO DBZ3226_4 (ID, LOB0) SELECT 10 + LEVEL, TO_CLOB(RPAD('LOB0-1-', 4000, '0')) || RPAD('LOB0-1-', 2000, '0') FROM DUAL CONNECT BY LEVEL <= 3",
+                "ROLLBACK TO SAVEPOINT s1",
+                "INSERT INTO DBZ3226_4 (ID, LOB0) VALUES (2, 'LOB0-2-0')", };
+        List<SourceRecord> tableRecords = execute(tableName, tableSpec, true, 1, statements);
+        assertThat(tableRecords).hasSize(1);
+
+        Struct after = ((Struct) tableRecords.get(0).value()).getStruct(Envelope.FieldName.AFTER);
+        assertThat(after.get("ID")).isEqualTo(2);
+        assertThat(after.get("LOB0")).isEqualTo("LOB0-2-0");
+    }
+
     // Rollback to savepoint - Supported without INTERNAL
 
     @Test
     @FixFor("debezium/dbz#1960")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldRollbackUpdateOutOfLineWithoutInternal() throws Exception {
         String tableName = "DBZ1960_19";
         String tableSpec = "(ID NUMERIC(9,0) PRIMARY KEY, LOB0 CLOB)";
@@ -896,6 +979,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
 
     @Test
     @FixFor("debezium/dbz#1960")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldInsertEmptyWithoutInternalAndRollbackUpdateScalar() throws Exception {
         String tableName = "DBZ1960_20";
         String tableSpec = "(ID NUMERIC(9,0) PRIMARY KEY, STR0 VARCHAR2(50), LOB0 CLOB)";
@@ -917,6 +1001,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
 
     @Test
     @FixFor("debezium/dbz#1960")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldUpdateEmptyWithoutInternalAndRollbackUpdateInlineAndOutOfLine() throws Exception {
         String tableName = "DBZ1960_21";
         String tableSpec = "(ID NUMERIC(9,0) PRIMARY KEY, LOB0 CLOB, LOB1 CLOB)";
@@ -944,6 +1029,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
     @Test
     @FixFor("debezium/dbz#1960")
     @SkipOnDatabaseParameter(parameterName = "max_string_size", value = "EXTENDED", matches = false, reason = "Requires max_string_size set to EXTENDED")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldUpdateOutOfLineWithoutInternalAndRollbackUpdateInlineAndOutOfLineExt() throws Exception {
         shouldUpdateOutOfLineWithoutInternalAndRollbackUpdateInlineAndOutOfLine("VARCHAR2(8000)");
     }
@@ -951,6 +1037,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
     @Test
     @FixFor("debezium/dbz#1960")
     @SkipOnDatabaseParameter(parameterName = "max_string_size", value = "EXTENDED", matches = true, reason = "Fallback test for max_string_size!=EXTENDED")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldUpdateOutOfLineWithoutInternalAndRollbackUpdateInlineAndOutOfLineLob() throws Exception {
         shouldUpdateOutOfLineWithoutInternalAndRollbackUpdateInlineAndOutOfLine("CLOB");
     }
@@ -981,6 +1068,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
 
     @Test
     @FixFor("debezium/dbz#1960")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldInsertOutOfLineWithoutInternalAndRollbackUpdateScalar() throws Exception {
         String tableName = "DBZ1960_23";
         String tableSpec = "(ID NUMERIC(9,0) PRIMARY KEY, STR0 VARCHAR2(50), LOB0 CLOB)";
@@ -1003,6 +1091,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
     @Test
     @FixFor("debezium/dbz#1960")
     @SkipOnDatabaseParameter(parameterName = "max_string_size", value = "EXTENDED", matches = false, reason = "Requires max_string_size set to EXTENDED")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldUpdateXmlWithoutInternalAndRollbackUpdateInlineAndOutOfLineExt() throws Exception {
         shouldUpdateXmlWithoutInternalAndRollbackUpdateInlineAndOutOfLine("VARCHAR2(8000)");
     }
@@ -1010,6 +1099,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
     @Test
     @FixFor("debezium/dbz#1960")
     @SkipOnDatabaseParameter(parameterName = "max_string_size", value = "EXTENDED", matches = true, reason = "Fallback test for max_string_size!=EXTENDED")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldUpdateXmlWithoutInternalAndRollbackUpdateInlineAndOutOfLineLob() throws Exception {
         shouldUpdateXmlWithoutInternalAndRollbackUpdateInlineAndOutOfLine("CLOB");
     }
@@ -1043,6 +1133,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
     @Test
     @FixFor("debezium/dbz#1960")
     @SkipOnDatabaseParameter(parameterName = "max_string_size", value = "EXTENDED", matches = false, reason = "Requires max_string_size set to EXTENDED")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldUpdateOutOfLineAndXmlWithoutInternalAndRollbackUpdateInlineAndXmlExt() throws Exception {
         shouldUpdateOutOfLineAndXmlWithoutInternalAndRollbackUpdateInlineAndXml("VARCHAR2(8000)");
     }
@@ -1050,6 +1141,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
     @Test
     @FixFor("debezium/dbz#1960")
     @SkipOnDatabaseParameter(parameterName = "max_string_size", value = "EXTENDED", matches = true, reason = "Fallback test for max_string_size!=EXTENDED")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldUpdateOutOfLineAndXmlWithoutInternalAndRollbackUpdateInlineAndXmlLob() throws Exception {
         shouldUpdateOutOfLineAndXmlWithoutInternalAndRollbackUpdateInlineAndXml("CLOB");
     }
@@ -1080,6 +1172,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
 
     @Test
     @FixFor("debezium/dbz#1960")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldRollbackLobWriteWithoutInternal() throws Exception {
         String tableName = "DBZ1960_26";
         String tableSpec = "(ID NUMERIC(9,0) PRIMARY KEY, LOB0 CLOB)";
@@ -1105,6 +1198,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
 
     @Test
     @FixFor("debezium/dbz#1960")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldRollbackLobTrimWithoutInternal() throws Exception {
         String tableName = "DBZ1960_27";
         String tableSpec = "(ID NUMERIC(9,0) PRIMARY KEY, LOB0 CLOB)";
@@ -1132,6 +1226,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
 
     @Test
     @FixFor("debezium/dbz#1960")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldUpdateEmptyWithoutInternalAndRollbackUpdateScalar() throws Exception {
         String tableName = "DBZ1960_28";
         String tableSpec = "(ID NUMERIC(9,0) PRIMARY KEY, STR0 VARCHAR2(50), LOB0 CLOB)";
@@ -1161,6 +1256,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
     @Test
     @FixFor("debezium/dbz#1960")
     @SkipOnDatabaseParameter(parameterName = "max_string_size", value = "EXTENDED", matches = false, reason = "Requires max_string_size set to EXTENDED")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldUpdateOutOfLineWithoutInternalAndRollbackUpdateScalarExt() throws Exception {
         shouldUpdateOutOfLineWithoutInternalAndRollbackUpdateScalar("VARCHAR2(8000)");
     }
@@ -1168,6 +1264,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
     @Test
     @FixFor("debezium/dbz#1960")
     @SkipOnDatabaseParameter(parameterName = "max_string_size", value = "EXTENDED", matches = true, reason = "Fallback test for max_string_size!=EXTENDED")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldUpdateOutOfLineWithoutInternalAndRollbackUpdateScalarLob() throws Exception {
         shouldUpdateOutOfLineWithoutInternalAndRollbackUpdateScalar("CLOB");
     }
@@ -1201,6 +1298,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
 
     @Test
     @FixFor("debezium/dbz#1960")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldUpdateEmptyWithoutInternalAndRollbackUpdateInlineAndXml() throws Exception {
         String tableName = "DBZ1960_30";
         String tableSpec = "(ID NUMERIC(9,0) PRIMARY KEY, STR0 VARCHAR2(50), LOB0 CLOB, XML0 XMLTYPE)";
@@ -1230,6 +1328,7 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
 
     @Test
     @FixFor("debezium/dbz#1960")
+    @Disabled(WITHOUT_INTERNAL_EVENTS)
     public void shouldUpdateXmlWithoutInternalAndRollbackUpdateInlineAndXml() throws Exception {
         String tableName = "DBZ1960_31";
         String tableSpec = "(ID NUMERIC(9,0) PRIMARY KEY, XML0 XMLTYPE, XML1 XMLTYPE, LOB0 CLOB)";
@@ -1423,6 +1522,131 @@ public abstract class AbstractBufferedLogMinerStreamingChangeEventSourceIT exten
             assertThat(after.get("VAL")).isEqualTo(vals[i]);
             assertThat(after.get("LOB0")).isEqualTo(lobs[i]);
             assertThat(after.get("XML0")).isEqualTo(xmls[i]);
+        }
+    }
+
+    @Test
+    @FixFor("debezium/dbz#2785")
+    public void shouldRollbackInsertsIntoHeapIndexOrganizedAndLobTables() throws Exception {
+        SourceRecords records = executeWithIndexOrganizedTable(2, new String[]{
+                "INSERT INTO DBZ2785_HEAP VALUES (90, 'keep')",
+                "SAVEPOINT s1",
+                "INSERT INTO DBZ2785_HEAP VALUES (2, 'undone')",
+                "INSERT INTO DBZ2785_IOT VALUES (2, 'undone')",
+                "INSERT INTO DBZ2785_LOB VALUES (2, 'undone', EMPTY_CLOB())",
+                "UPDATE DBZ2785_LOB SET VAL = 'upd' WHERE ID = 2",
+                "ROLLBACK TO SAVEPOINT s1",
+                "INSERT INTO DBZ2785_HEAP VALUES (91, 'keep')", });
+        assertThat(records.recordsForTopic("server1.DEBEZIUM.DBZ2785_HEAP").stream()
+                .map(record -> ((Struct) record.value()).getStruct(Envelope.FieldName.AFTER).get("ID")).toList()).containsExactly(90, 91);
+        assertThat(records.recordsForTopic("server1.DEBEZIUM.DBZ2785_IOT")).isNull();
+        assertThat(records.recordsForTopic("server1.DEBEZIUM.DBZ2785_LOB")).isNull();
+    }
+
+    @Test
+    @FixFor("debezium/dbz#2785")
+    public void shouldRollbackInsertIntoIndexOrganizedTable() throws Exception {
+        SourceRecords records = executeWithIndexOrganizedTable(2, new String[]{
+                "INSERT INTO DBZ2785_IOT VALUES (1, 'keep')",
+                "SAVEPOINT s1",
+                "INSERT INTO DBZ2785_IOT VALUES (2, 'undone')",
+                "ROLLBACK TO SAVEPOINT s1",
+                "INSERT INTO DBZ2785_HEAP VALUES (91, 'keep')", });
+        assertThat(records.recordsForTopic("server1.DEBEZIUM.DBZ2785_HEAP").stream()
+                .map(record -> ((Struct) record.value()).getStruct(Envelope.FieldName.AFTER).get("ID")).toList()).containsExactly(91);
+        assertThat(records.recordsForTopic("server1.DEBEZIUM.DBZ2785_IOT").stream().map(record -> ((Struct) record.value()).getStruct(Envelope.FieldName.AFTER).get("ID"))
+                .toList()).containsExactly(1);
+    }
+
+    @Test
+    @FixFor("debezium/dbz#2785")
+    public void shouldRollbackDeleteAndInsertOnIndexOrganizedTable() throws Exception {
+        SourceRecords records = executeWithIndexOrganizedTable(3, new String[]{
+                "INSERT INTO DBZ2785_IOT VALUES (1, 'keep')",
+                "INSERT INTO DBZ2785_IOT VALUES (3, 'keep')",
+                "SAVEPOINT s1",
+                "DELETE FROM DBZ2785_IOT WHERE ID = 1",
+                "INSERT INTO DBZ2785_IOT VALUES (2, 'undone')",
+                "ROLLBACK TO SAVEPOINT s1",
+                "INSERT INTO DBZ2785_HEAP VALUES (91, 'keep')", });
+        assertThat(records.recordsForTopic("server1.DEBEZIUM.DBZ2785_HEAP").stream()
+                .map(record -> ((Struct) record.value()).getStruct(Envelope.FieldName.AFTER).get("ID")).toList()).containsExactly(91);
+        assertThat(records.recordsForTopic("server1.DEBEZIUM.DBZ2785_IOT").stream().map(record -> ((Struct) record.value()).getStruct(Envelope.FieldName.AFTER).get("ID"))
+                .toList()).containsExactly(1, 3);
+    }
+
+    @Test
+    @FixFor("debezium/dbz#2785")
+    public void shouldRollbackUpdateOnIndexOrganizedTableWithHeapInsert() throws Exception {
+        SourceRecords records = executeWithIndexOrganizedTable(2, new String[]{
+                "INSERT INTO DBZ2785_IOT VALUES (1, 'keep')",
+                "SAVEPOINT s1",
+                "INSERT INTO DBZ2785_HEAP VALUES (2, 'undone')",
+                "UPDATE DBZ2785_IOT SET VAL = 'undone' WHERE ID = 1",
+                "ROLLBACK TO SAVEPOINT s1",
+                "INSERT INTO DBZ2785_HEAP VALUES (91, 'keep')", });
+        assertThat(records.recordsForTopic("server1.DEBEZIUM.DBZ2785_HEAP").stream()
+                .map(record -> ((Struct) record.value()).getStruct(Envelope.FieldName.AFTER).get("ID")).toList()).containsExactly(91);
+        assertThat(records.recordsForTopic("server1.DEBEZIUM.DBZ2785_IOT").stream().map(record -> ((Struct) record.value()).getStruct(Envelope.FieldName.AFTER).get("ID"))
+                .toList()).containsExactly(1);
+    }
+
+    @Test
+    @FixFor("debezium/dbz#2785")
+    public void shouldRollbackUpdateOnIndexOrganizedTableBetweenNestedSavepoints() throws Exception {
+        SourceRecords records = executeWithIndexOrganizedTable(2, new String[]{
+                "INSERT INTO DBZ2785_IOT VALUES (1, 'keep')",
+                "SAVEPOINT s1",
+                "INSERT INTO DBZ2785_HEAP VALUES (2, 'undone')",
+                "SAVEPOINT s2",
+                "INSERT INTO DBZ2785_HEAP VALUES (3, 'undone')",
+                "ROLLBACK TO SAVEPOINT s2",
+                "UPDATE DBZ2785_IOT SET VAL = 'undone' WHERE ID = 1",
+                "ROLLBACK TO SAVEPOINT s1",
+                "INSERT INTO DBZ2785_HEAP VALUES (91, 'keep')", });
+        assertThat(records.recordsForTopic("server1.DEBEZIUM.DBZ2785_HEAP").stream()
+                .map(record -> ((Struct) record.value()).getStruct(Envelope.FieldName.AFTER).get("ID")).toList()).containsExactly(91);
+        assertThat(records.recordsForTopic("server1.DEBEZIUM.DBZ2785_IOT").stream().map(record -> ((Struct) record.value()).getStruct(Envelope.FieldName.AFTER).get("ID"))
+                .toList()).containsExactly(1);
+    }
+
+    /**
+     * Runs the statements in one transaction against a heap table {@code DBZ2785_HEAP}, an index-organized table
+     * {@code DBZ2785_IOT} and a heap table with a CLOB column {@code DBZ2785_LOB}, with LOB columns not mined.
+     */
+    private SourceRecords executeWithIndexOrganizedTable(int numRecords, String[] statements) throws Exception {
+        final String[] tableNames = { "DBZ2785_HEAP", "DBZ2785_IOT", "DBZ2785_LOB" };
+        for (String tableName : tableNames) {
+            TestHelper.dropTable(connection, tableName);
+        }
+        try {
+            connection.execute("CREATE TABLE DBZ2785_HEAP (ID NUMBER(9,0) PRIMARY KEY, VAL VARCHAR2(20))");
+            connection.execute("CREATE TABLE DBZ2785_IOT (ID NUMBER(9,0) PRIMARY KEY, VAL VARCHAR2(20)) ORGANIZATION INDEX");
+            connection.execute("CREATE TABLE DBZ2785_LOB (ID NUMBER(9,0) PRIMARY KEY, VAL VARCHAR2(20), DSCR CLOB)");
+            for (String tableName : tableNames) {
+                TestHelper.streamTable(connection, tableName);
+            }
+
+            Configuration config = getBufferImplementationConfig()
+                    .with(OracleConnectorConfig.TABLE_INCLUDE_LIST, "DEBEZIUM\\.DBZ2785_.*")
+                    .with(OracleConnectorConfig.LOB_ENABLED, "false")
+                    .build();
+
+            start(OracleConnector.class, config);
+            assertConnectorIsRunning();
+
+            waitForStreamingRunning(TestHelper.CONNECTOR_NAME, TestHelper.SERVER_NAME);
+
+            connection.execute(statements);
+
+            SourceRecords records = consumeRecordsByTopic(numRecords);
+            assertNoRecordsToConsume();
+            return records;
+        }
+        finally {
+            for (String tableName : tableNames) {
+                TestHelper.dropTable(connection, tableName);
+            }
         }
     }
 

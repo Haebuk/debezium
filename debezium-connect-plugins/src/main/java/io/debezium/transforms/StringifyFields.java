@@ -122,6 +122,8 @@ public class StringifyFields<R extends ConnectRecord<R>> implements Transformati
         converterConfig.put("converter.type", "value");
         // Write decimals as JSON numbers rather than the default base64-encoded bytes.
         converterConfig.put("decimal.format", "NUMERIC");
+        // Keep nulls inside a serialized struct rather than replacing them by the schema default.
+        converterConfig.put("replace.null.with.default", false);
         jsonConverter.configure(converterConfig);
 
         // The retyped schema depends only on the input schema and the configured paths, both fixed
@@ -230,7 +232,8 @@ public class StringifyFields<R extends ConnectRecord<R>> implements Transformati
     private Struct transformStruct(Struct value, Schema newSchema, PathNode node, String pathPrefix) {
         Struct newValue = new Struct(newSchema);
         for (org.apache.kafka.connect.data.Field field : value.schema().fields()) {
-            Object fieldValue = value.get(field);
+            // Use getWithoutDefault so that an explicit null is not replaced by the schema default value
+            Object fieldValue = value.getWithoutDefault(field.name());
             PathNode child = node.children.get(field.name());
             String path = pathPrefix.isEmpty() ? field.name() : pathPrefix + "." + field.name();
             if (child == null) {

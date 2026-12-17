@@ -54,7 +54,7 @@ public class MongoDbContainer extends GenericContainer<MongoDbContainer> {
      * Default should match {@code version.mongo.server} in parent {@code pom.xml}.
      */
     public static final String IMAGE_VERSION = System.getProperty("version.mongo.server", "8.0");
-    private static final DockerImageName IMAGE_NAME = DockerImageName.parse("quay.io/debezium/official-mongo").withTag(IMAGE_VERSION);
+    private static final DockerImageName IMAGE_NAME = DockerImageName.parse(ImageNames.MONGO_OFFICIAL_IMAGE).withTag(IMAGE_VERSION);
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private static final String CONTAINER_KEYFILE_PATH = "/data/replica.key";
@@ -288,6 +288,9 @@ public class MongoDbContainer extends GenericContainer<MongoDbContainer> {
             return execMongoInContainer(containerPath);
         }
         catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             throw new IllegalStateException(e);
         }
     }
@@ -365,6 +368,9 @@ public class MongoDbContainer extends GenericContainer<MongoDbContainer> {
             return response;
         }
         catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             throw new IllegalStateException(e);
         }
     }

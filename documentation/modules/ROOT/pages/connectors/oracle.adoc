@@ -21,14 +21,17 @@ ifdef::community[]
 :icons: font
 
 toc::[]
-
-[[oracle-overview]]
-== Overview
 endif::community[]
 
 {prodname}'s Oracle connector captures and records row-level changes that occur in databases on an Oracle server,
 including tables that are added while the connector is running.
 You can configure the connector to emit change events for specific subsets of schemas and tables, or to ignore, mask, or truncate values in specific columns.
+
+// Type: concept
+// Title: Overview of {prodname} Oracle connector
+// ModuleID: overview-of-debezium-oracle-connector
+[[oracle-overview]]
+== Overview
 
 ifdef::community[]
 For information about the Oracle Database versions that are compatible with this connector, see the link:https://debezium.io/releases/[{prodname} release overview].
@@ -50,15 +53,16 @@ ifdef::product[]
 
 Information and procedures for using a {prodname} Oracle connector are organized as follows:
 
-  * xref:how-debezium-oracle-connectors-work[]
-  * xref:descriptions-of-debezium-oracle-connector-data-change-events[]
-  * xref:how-debezium-oracle-connectors-map-data-types[]
-  * xref:setting-up-oracle-to-work-with-debezium[]
-  * xref:debezium-oracle-connector-converters[]
-  * xref:deployment-of-debezium-oracle-connectors[]
-  * xref:descriptions-of-debezium-oracle-connector-configuration-properties[]
-  * xref:monitoring-debezium-oracle-connector-performance[]
-  * xref:debezium-oracle-connector-frequently-asked-questions[]
+* xref:overview-of-debezium-oracle-connector[]
+* xref:how-debezium-oracle-connectors-work[]
+* xref:descriptions-of-debezium-oracle-connector-data-change-events[]
+* xref:how-debezium-oracle-connectors-map-data-types[]
+* xref:setting-up-oracle-to-work-with-debezium[]
+* xref:debezium-oracle-connector-converters[]
+* xref:deployment-of-debezium-oracle-connectors[]
+* xref:descriptions-of-debezium-oracle-connector-configuration-properties[]
+* xref:monitoring-debezium-oracle-connector-performance[]
+* xref:debezium-oracle-connector-frequently-asked-questions[]
 endif::product[]
 
 // Type: assembly
@@ -121,6 +125,9 @@ For large transactions, this can easily exceed the database’s available PGA me
 +
 This mode is recommended only if you can guarantee that all transactions fit within the database’s PGA memory space.
 Otherwise, use the uncommitted changes mode.
++
+If a mining pass fails because a redo log changed after the connector collected it (`ORA-00308`, `ORA-00310` or `ORA-01368`), the connector reads the same range again in a new LogMiner session.
+For what the connector does when consecutive mining passes fail this way, see xref:oracle-event-buffering[Event buffering].
 +
 Enable this mode by setting the xref:oracle-property-database-connection-adapter[`database.connection.adapter`] property to `logminer_unbuffered`.
 
@@ -448,17 +455,17 @@ include::{partialsdir}/modules/all-connectors/con-connector-ad-hoc-snapshots.ado
 === Incremental snapshots
 include::{partialsdir}/modules/all-connectors/con-connector-incremental-snapshot.adoc[leveloffset=+3,tags=incremental-snapshots-abstract]
 
-[WARNING]
-====
-The {prodname} connector for Oracle does not support schema changes while an incremental snapshot is running.
-====
-
 // Type: concept
 // ModuleID: debezium-oracle-incremental-snapshot-overview
 [id="oracle-incremental-snapshot-overview"]
 ==== Overview of incremental snapshots
 
 include::{partialsdir}/modules/all-connectors/con-connector-incremental-snapshot.adoc[leveloffset=+3,tags=incremental-snapshots-overview]
+
+[WARNING]
+====
+The {prodname} connector for Oracle does not support schema changes while an incremental snapshot is running.
+====
 
 // Type: concept
 // ModuleID: debezium-oracle-incremental-snapshot-process
@@ -1023,6 +1030,12 @@ In the following example, the `payload` field contains the `databaseName` key:
 
 {prodname} can generate events that represent transaction metadata boundaries and that enrich data change event messages.
 
+// Type: concept
+// ModuleID: debezium-oracle-connector-transaction-boundary-events
+// Title: Transaction boundary events in the {prodname} Oracle connector
+[id="oracle-transaction-boundary-events"]
+==== Transaction boundary events
+
 [NOTE]
 .Limits on when {prodname} receives transaction metadata
 ====
@@ -1079,6 +1092,7 @@ the connector emits transaction events to the xref:oracle-property-topic-prefix[
 // Type: concept
 // ModuleID: how-the-debezium-oracle-connector-enriches-change-event-messages-with-transaction-metadata
 // Title: How the {prodname} Oracle connector enriches change event messages with transaction metadata
+[id="oracle-change-data-event-enrichment"]
 ==== Change data event enrichment
 
 When transaction metadata is enabled, the data message `Envelope` is enriched with a new `transaction` field.
@@ -1130,6 +1144,7 @@ However, before you choose a log mining strategy, it's important to consider the
 // Type: concept
 // ModuleID: oracle-logminer-writing-data-dictionary-to-redo-logs
 // Title: Writing the Oracle data dictionary to redo logs
+[id="oracle-writing-data-dictionary-to-redo-logs"]
 ==== Writing the data dictionary to redo logs
 
 The `redo_log_catalog` mining strategy provides reliable schema change tracking at the cost of higher redo log volume and archive log consumption.
@@ -1156,6 +1171,7 @@ If you configure the connector to use the `redo_log_catalog` mode, do not use mu
 // Type: concept
 // ModuleID: oracle-logminer-using-the-online-catalog-directly
 // Title: Using the Oracle online catalog mining strategy
+[id="oracle-using-online-catalog-directly"]
 ==== Using the online catalog directly
 
 The default strategy mode, `online_catalog`, works differently from the `redo_log_catalog` mode.
@@ -1179,6 +1195,7 @@ Following this procedure helps to ensure that Oracle LogMiner can safely reconst
 // Type: concept
 // ModuleID: oracle-logminer-hybrid-mining-strategy
 // Title: Oracle LogMiner hybrid mining strategy
+[id="oracle-hybrid-mining-approach"]
 ==== Hybrid approach
 
 You can enable this strategy by setting the value of the xref:oracle-property-log-mining-strategy[`log.mining.strategy`] configuration property to `hybrid`.
@@ -1244,7 +1261,15 @@ For more information about the support scope of Red{nbsp}Hat Technology Preview 
 ====
 endif::product[]
 
-.Prerequisites
+// Type: concept
+// ModuleID: requirements-for-using-the-oracle-connector-with-a-downstream-mining-database
+// Title: Requirements and key properties for using the {prodname} Oracle connector with a downstream mining database
+[id="oracle-downstream-mining-requirements-and-key-properties"]
+==== Requirements and key properties
+
+To capture change events from an Oracle primary database by using a downstream mining database, both the database environment and the connector configuration must meet specific requirements.
+
+The following list describes the requirements for the database environment:
 
 * An Oracle downstream mining database is configured as `STANDBY SNAPSHOT` to use real-time synchronization with the primary instance. The using of a flat-file extract dictionary file is not supported, as this mode requires the explicit use of `redo_log_catalog` to function.
 * The use of a `PRIMARY` with `NOREGISTER` for Oracle RFS is not supported.
@@ -1258,7 +1283,8 @@ The Oracle downstream database must be configured as a `STANDBY SNAPSHOT` with a
 Using a `PRIMARY` downstream database is known as an archive-log-mode downstream database and is not supported.
 ====
 
-The connector configuration includes following key properties:
+To configure the connector to capture changes from a downstream mining database instead of the primary database, you must configure properties that specify how to connect to the secondary database.
+The connector configuration must include the following key properties:
 
 `capture.mode`:: Specifies the capture mode, which should be set to `downstream` to activate downstream mining.
 `secondary.dbname`:: Specifies the database name of the downstream mining database instance.
@@ -1269,6 +1295,7 @@ The connector configuration includes following key properties:
 // Type: concept
 // ModuleID: how-the-oracle-connector-uses-a-downstream-mining-database
 // Title: How the {prodname} Oracle connector uses a downstream mining database
+[id="oracle-downstream-mining-how-this-works"]
 ==== How this works
 
 When {prodname} Oracle connector is configured to capture changes from a downstream mining database, the connector operates as follows:
@@ -1281,6 +1308,7 @@ When {prodname} Oracle connector is configured to capture changes from a downstr
 // Type: concept
 // ModuleID: considerations-for-using-the-oracle-connector-with-a-downstream-mining-database
 // Title: Considerations for using the {prodname} Oracle connector with a downstream mining database
+[id="oracle-downstream-mining-important-considerations"]
 ==== Important considerations when the connector uses a downstream mining database
 
 To use the connector with a downstream mining database, you must first register transaction logs with that database.
@@ -1337,17 +1365,32 @@ When the connector first reads the stream of changes, because it cannot immediat
 After a change is committed, the connector writes the change event from the buffer to Kafka.
 The connector drops change events that are discarded by a rollback.
 
+Every buffer type keeps the events of a transaction in a compact form rather than as one object per event.
+The transactions themselves, and the fields that the connector reads to resolve a `ROLLBACK TO SAVEPOINT`, together with the SCN and the change time of each event, are held on the heap, in primitive arrays that are indexed by the event's position in the transaction.
+These arrays grow by doubling until a growth step reaches xref:oracle-property-log-mining-buffer-growth-max[`log.mining.buffer.growth.max`] events, and by that many events at a time from then on, so that a very large transaction holds few unused slots.
+The redo SQL and the remaining values of consecutive events are written into shared chunks of xref:oracle-property-log-mining-buffer-chunk-size[`log.mining.buffer.chunk.size`] bytes.
+When xref:oracle-property-log-mining-buffer-compression[`log.mining.buffer.compression`] is `lz4`, the connector compresses a chunk with LZ4 as soon as it is full, and decompresses it when the transaction commits.
+The LZ4 library is provided by the Kafka clients; if it cannot be loaded, the connector logs a warning and stores the chunks uncompressed.
+The most recent chunk of each transaction stays on the heap, and the buffer type determines where the full chunks are stored.
+
+If a mining pass fails, for example because a redo log changed after the connector collected it (`ORA-00308`, `ORA-00310` or `ORA-01368`), the connector drops from the buffer what that pass added to the transactions that are still in progress, and reads the same range again in a new LogMiner session, so that the buffer never holds a change twice.
+If five consecutive mining passes fail this way without one completing, the connector no longer reads the range again and raises the error.
+The connector treats `ORA-00310` and `ORA-01368` as retriable errors and restarts as xref:oracle-property-errors-max-retires[`errors.max.retries`] specifies.
+After an `ORA-00308` error, the connector stops.
+
 You can configure the buffering mechanism that the connector uses by setting the property xref:oracle-property-log-mining-buffer-type[`log.mining.buffer.type`].
 
 // Type: concept
 // ModuleID: oracle-connector-heap-buffer-for-transaction-event-data
 // Title: Oracle connector heap buffer for transaction event data
+[id="oracle-heap-buffering"]
 ==== Heap buffering
 
 The heap buffer stores in-progress transaction data in the JVM process memory, making it suitable for environments where transactions are short-lived and transaction volume is moderate.
 The default buffer type is configured using `memory`.
 Under the default `memory` setting, the connector uses the heap memory of the JVM process to allocate and manage buffered event records.
 If you use the `memory` buffer setting, be sure that the amount of memory that you allocate to the Java process can accommodate long-running and large transactions in your environment.
+With the `memory` buffer type, the full chunks of the buffered transactions are kept on the heap as well.
 
 When you set xref:oracle-property-log-mining-buffer-deferred-transaction-start[`log.mining.buffer.deferred.transaction.start`] to `true`, the connector retains lightweight metadata for transactions that emit only a `START` event until a DML event promotes the transaction into the main cache.
 To limit how long the connector retains metadata for transactions that never emit DML, set xref:oracle-property-log-mining-buffer-deferred-transaction-retention-ms[`log.mining.buffer.deferred.transaction.retention.ms`].
@@ -1358,17 +1401,23 @@ ifdef::community[]
 The {prodname} Oracle connector can also be configured to use Infinispan as its cache provider, supporting cache stores both locally with embedded mode or remotely on a server cluster.
 In order to use Infinispan, the xref:oracle-property-log-mining-buffer-type[`log.mining.buffer.type`] must be configured using either `infinispan_embedded` or `infinispan_remote`.
 
-In order to allow flexibility with Infinispan cache configurations, the connector expects a series of cache configuration properties to be supplied when using Infinispan to buffer event data.
+With Infinispan, the connector stores the full chunks of the buffered transactions in the Infinispan `events` cache.
+Each entry of the `events` cache is therefore a chunk of up to xref:oracle-property-log-mining-buffer-chunk-size[`log.mining.buffer.chunk.size`] bytes rather than a single event.
+The connector still keeps the per-event fields described in xref:oracle-event-buffering[Event buffering], approximately 67 bytes for each buffered event, and the most recent chunk of each in-progress transaction on the heap.
+Size the heap for the number of events that the connector buffers at once, plus up to xref:oracle-property-log-mining-buffer-chunk-size[`log.mining.buffer.chunk.size`] bytes for each in-progress transaction.
+If many large transactions are in progress at the same time, you can reduce the heap that their open chunks use by lowering `log.mining.buffer.chunk.size`.
+
+In order to allow flexibility with Infinispan cache configurations, the connector expects the cache configuration to be supplied through connector properties when using Infinispan to buffer event data.
 See the xref:oracle-connector-properties[configuration properties] in the `log.mining.buffer.infinispan.cache` namespace.
 The contents of these configuration properties depend on whether the connector is to integrate with a remote Infinispan cluster or to use the embedded engine.
 
-For example, the following illustrates what an embedded configuration would look like for the transaction cache property when using Infinispan in embedded mode:
+For example, the following illustrates what an embedded configuration would look like for the events cache property when using Infinispan in embedded mode:
 
 [source,xml]
 ----
-<local-cache name="transactions">
+<local-cache name="events">
   <persistence passivation="false">
-    <file-store read-only="false" preload="true" shared="false">
+    <file-store read-only="false" preload="false" shared="false">
       <data path="./data"/>
       <index path="./index"/>
     </file-store>
@@ -1377,19 +1426,21 @@ For example, the following illustrates what an embedded configuration would look
 ----
 
 Looking at the configuration in-depth, the cache is configured to be persistent.
-All caches should be configured this way to avoid loss of transaction events across connector restarts if a transaction is in-progress.
+The connector does not reuse the buffer across restarts.
+When it starts, it clears whatever a previous run left in the caches, and mines the in-progress transactions again from its offsets.
+Which rows the buffer stores depends on the connector configuration, for example the table include list, so a buffer written by a previous run cannot be safely reused.
+In embedded mode, the connector therefore purges each persistent store when the cache starts, and does not preload it, regardless of the `preload` setting.
 Additionally, the location where the cache is kept is defined by the `path` attribute and this should be a shared location accessible all possible runtime environments.
 
 [IMPORTANT]
 ====
-The {prodname} Infinispan buffer implementation requires that you configure a set of distinct cache configurations, each identified by a {prodname}-defined cache name.
-You must configure caches for the following identifiers: `transactions`, `events`, `processed-transactions`, and `schema-changes`.
+The {prodname} Infinispan buffer implementation requires that you configure a cache identified by a {prodname}-defined cache name.
+You must configure a cache for the identifier `events`.
 
-Each cache name is a hardcoded identifier that you specify in the XML of a {prodname} Oracle connector configuration property in the `log.mining.buffer.infinispan.cache` namespace.
-For example, the property `log.mining.buffer.infinispan.cache.transactions` contains the XML configuration for the cache that must include `name="transactions"` in its XML definition.
+The cache name is a hardcoded identifier that you specify in the XML of a {prodname} Oracle connector configuration property in the `log.mining.buffer.infinispan.cache` namespace.
+For example, the property `log.mining.buffer.infinispan.cache.events` contains the XML configuration for the cache that must include `name="events"` in its XML definition.
 
-The XML `name` attribute in each cache configuration must match the required {prodname} cache identifier exactly.
-Aside from the cache name, depending on your performance requirements, you can either configure all caches to use the same configuration, or adjust the configuration of each cache independently.
+The XML `name` attribute in the cache configuration must match the required {prodname} cache identifier exactly.
 ====
 
 [NOTE]
@@ -1401,7 +1452,7 @@ Another example, the following illustrates the same cache configured with an Inf
 
 [source,xml]
 ----
-<distributed-cache name="transactions" statistics="true">
+<distributed-cache name="events" statistics="true">
   <encoding media-type="application/x-protostream" />
   <persistence passivation="false">
    <file-store read-only="false" preload="true" shared="false">
@@ -1413,20 +1464,22 @@ Another example, the following illustrates the same cache configured with an Inf
 ----
 
 Just like the embedded local-cache configuration from the previous example, this configuration is also defined to be persistent.
-All caches should be configured this way to avoid loss of transaction events across connector restarts if a transaction is in-progress.
 
 However, there are a few differences with noting.
 First, the cache is defined as a distributed cache rather than a local-cache.
-Secondly, the cache is defined to use the `application/x-protostream` encoding, which is required for all Debezium caches.
+Secondly, the cache is defined to use the `application/x-protostream` encoding, which is the encoding that the connector's Hot Rod client uses by default.
 And lastly, no `path` attribute is necessary on the file store definition since the Infinispan cluster will handle this automatically.
 
 [IMPORTANT]
 ====
-The Infinispan buffer type is considered incubating; the cache formats may change between versions and may require a re-snapshot.
-The migration notes will indicate whether this is needed.
+The Infinispan buffer type is considered incubating; the cache formats may change between versions.
+Because the connector clears the buffer when it starts, a format change does not require any action.
 
 Additionally, when removing a {prodname} Oracle connector that uses the Infinispan buffer, the persisted cache files are not removed from disk automatically.
-If the same buffer location will be used by a new connector deployment, the files should be removed manually before deploying the new connector.
+A connector that is deployed with the same buffer location clears them when it starts.
+
+Earlier versions also required the `transactions` and `processed-transactions` caches.
+The connector no longer uses them, so existing `transactions` and `processed-transactions` caches, and their persisted files, can be removed.
 ====
 
 ===== Infinispan Hotrod client integration
@@ -1443,6 +1496,13 @@ Specifies the list of Infinispan server hostname and port combinations, using `<
 ==== Ehcache
 You can configure a {prodname} Oracle connector to use Ehcache as its cache provider so that the connector buffers event data in a locally embedded cache store.
 To enable the connector to use Ehcache, set the value of the `log.mining.buffer.type` to `ehcache`.
+
+With Ehcache, the connector stores the full chunks of the buffered transactions in the Ehcache `events` cache.
+Each entry of the `events` cache is therefore a chunk of up to xref:oracle-property-log-mining-buffer-chunk-size[`log.mining.buffer.chunk.size`] bytes rather than a single event, which you should take into account when you size the cache by entries.
+The connector still keeps the per-event fields described in xref:oracle-event-buffering[Event buffering], approximately 67 bytes for each buffered event, and the most recent chunk of each in-progress transaction on the heap.
+Size the heap for the number of events that the connector buffers at once, plus up to xref:oracle-property-log-mining-buffer-chunk-size[`log.mining.buffer.chunk.size`] bytes for each in-progress transaction.
+If many large transactions are in progress at the same time, you can reduce the heap that their open chunks use by lowering `log.mining.buffer.chunk.size`.
+When the connector starts, it removes any data that a persistent cache still holds from a previous run.
 
 You can customize the Ehcache configuration through a set of cache configuration properties.
 For details about the available properties, see the xref:oracle-connector-properties[configuration properties] in the `log.mining.buffer.ehcache` namespace.
@@ -1465,7 +1525,7 @@ Additionally, the following example shows some settings that you might configure
     <disk unit="B">1024000000</disk>
 </resources>
 ----
-The following example shows an Ehcache configuration that includes both a global setting and specific settings for the `transactions`, `processedtransactions`, `schemachanges`, and `events` caches.
+The following example shows an Ehcache configuration that includes both a global setting and specific settings for the `events` cache.
 
 .Example configuration
 [source,json]
@@ -1473,9 +1533,6 @@ The following example shows an Ehcache configuration that includes both a global
 {
   "log.mining.buffer.type": "ehcache",
   "log.mining.buffer.ehcache.global.config": "<persistence directory=\"./data\"/>",
-  "log.mining.buffer.ehcache.transactions.config": "<resources><heap unit=\"entries\">512</entries><disk unit=\"B\">1024000000</disk></resources>",
-  "log.mining.buffer.ehcache.processedtransactions.config": "<resources><heap unit=\"entries\">512</entries><disk unit=\"B\">1024000000</disk></resources>",
-  "log.mining.buffer.ehcache.schemachanges.config": "<resources><heap unit=\"entries\">512</entries><disk unit=\"B\">1024000000</disk></resources>",
   "log.mining.buffer.ehcache.events.config": "<resources><heap unit=\"entries\">512</entries><disk unit=\"B\">1024000000</disk></resources>"
 }
 ----
@@ -1618,38 +1675,23 @@ When you write a value through a LOB locator, fill the row directly after you in
 Oracle records INTERNAL events in the redo log for out-of-line LOB operations.
 These events serve two purposes: they associate `ROW_ID` values with LOB data, and they mark the boundary between successive DML statements.
 The connector uses these boundaries to identify which events belong to a rolled-back statement during `ROLLBACK TO SAVEPOINT` processing.
-Set the `log.mining.include.internal.events` property to specify whether the connector captures `INTERNAL` events.
-The connector requires these events to accurately process `ROLLBACK TO SAVEPOINT` operations in transactions that modify LOB columns.
 
 When a table stores LOB data out-of-line, these events provide the connector with the row identifier that it needs to correctly correlate LOB changes with their parent DML operation.
 This correlation becomes critical when a transaction uses `ROLLBACK TO SAVEPOINT` to partially undo changes.
 In the absence of the `ROW_ID` information that an `INTERNAL` event provides, the connector cannot reliably determine which row a rolled-back LOB operation affects.
-In such scenarios, the connector might emit change events that contain stale LOB field values.
 
-The `log.mining.include.internal.events` property controls whether the connector includes Oracle `INTERNAL` events in LogMiner queries.
-The `log.mining.include.internal.events` property accepts the following values:
+Oracle can also roll back a statement that writes LOB or XML values part-way through and run it again.
+The redo log then contains both attempts of the statement, and only the second one completes.
+The `INTERNAL` events identify the abandoned first attempt, so that the connector does not emit it, either as a duplicate of a committed change or with values that were never committed.
 
-`false`:: (Default) The connector excludes `INTERNAL` events from LogMiner queries.
-This setting reduces the volume of mined redo log data.
-However, after a `ROLLBACK TO SAVEPOINT` in a transaction that modifies out-of-line LOB columns, the connector might be unable to identify the boundary of the rolled-back statement.
-In that case, the connector might emit change events for the rolled-back statement, or emit change events that contain stale values for affected LOB fields.
-This applies regardless of the `lob.enabled` setting.
+For these reasons, when the connector uses the `logminer` adapter, it always includes `INTERNAL` events in its LogMiner queries and buffers them with their transaction, regardless of the `lob.enabled` setting.
+To limit the volume of data that LogMiner returns, the connector does not request the redo SQL of these events, which it never reads.
+The events are never emitted.
 
-`true`:: The connector includes `INTERNAL` events in LogMiner queries.
-This setting increases the volume of mined redo log data, but enables the connector to accurately process `ROLLBACK TO SAVEPOINT` operations for tables with out-of-line LOB columns.
-
-[TIP]
-====
-If your application does not use `ROLLBACK TO SAVEPOINT` in transactions that modify tables with LOB columns, you can safely leave `log.mining.include.internal.events` set to `false`.
-Enable it only when you need accurate partial rollback handling for tables that store LOB data out-of-line.
-====
+With the `logminer_unbuffered` adapter, the connector does not mine `INTERNAL` events, because LogMiner returns only committed changes and applies a rollback to a savepoint itself.
 
 As an alternative to enabling LOB mining, you can set `lob.enabled` to `false` and configure the {link-prefix}:{link-reselect-columns}#reselect-columns-post-processor[Reselect columns post processor] to re-query LOB column values directly from the database.
-
 This approach avoids the overhead of mining LOB-specific redo log entries while still ensuring that change events contain correct LOB values, because the post processor retrieves the values directly from the source table.
-It does not remove the need for `INTERNAL` events.
-If transactions that modify tables with LOB columns use `ROLLBACK TO SAVEPOINT`, set `log.mining.include.internal.events` to `true` even when `lob.enabled` is `false`.
-The post processor cannot correct a change event that the connector should not have emitted.
 
 // Type: assembly
 // ModuleID: descriptions-of-debezium-oracle-connector-data-change-events
@@ -1660,6 +1702,20 @@ The post processor cannot correct a change event that the connector should not h
 Every data change event that the Oracle connector emits has a key and a value.
 The structures of the key and value depend on the table from which the change events originate.
 For information about how {prodname} constructs topic names, see xref:oracle-topic-names[Topic names].
+
+ifdef::product[]
+The following topics contain more details about data change events:
+
+* xref:debezium-oracle-connector-change-event-structure[]
+* xref:about-keys-in-debezium-oracle-connector-change-events[]
+* xref:about-values-in-debezium-oracle-connector-change-events[]
+endif::product[]
+
+// Type: reference
+// ModuleID: debezium-oracle-connector-change-event-structure
+// Title: Change event structure in {prodname} Oracle connector
+[id="oracle-change-event-structure"]
+=== Change event structure
 
 [WARNING]
 ====
@@ -1682,13 +1738,6 @@ The schema describes the structure of the payload, while the payload contains th
 The connector can capture both DDL and DML changes that result from user-initiated or application-level operations.
 It can also capture DML changes that originate from `SYS` or `SYSTEM` accounts.
 ====
-
-ifdef::product[]
-The following topics contain more details about data change events:
-
-* xref:about-keys-in-debezium-oracle-connector-change-events[]
-* xref:about-values-in-debezium-oracle-connector-change-events[]
-endif::product[]
 
 // Type: concept
 // ModuleID: about-keys-in-debezium-oracle-connector-change-events
@@ -3011,6 +3060,8 @@ BC values stored in `TIMESTAMP(7 - 9)` columns exceed the representable range of
 If a column may contain BC values at nanosecond precision, use `time.precision.mode` set to `isostring` or `structured` to represent the values without loss.
 ====
 
+// Type: reference
+// Title: {prodname} Oracle connector zero date handling
 [id="oracle-temporal-types-zero-dates"]
 ==== Zero dates
 
@@ -3021,9 +3072,10 @@ Because these zero dates do not represent a valid point in time, the connector e
 * If the column is `NOT NULL` and has a default value, the connector emits the column default value.
 * If the column is `NOT NULL` and has no default value, the connector emits the epoch, `1970-01-01 00:00:00`, in the representation of the configured `time.precision.mode`.
 
-Only a month or day of `0` identifies a zero date; values with a zero year and a valid month and day are emitted as described in xref:oracle-temporal-types-bc-era[].
+Only a month or day of `0` identifies a zero date; values with a zero year and a valid month and day are emitted as described in xref:oracle-temporal-types-bc-era[BC era and pre-Gregorian date handling].
 During snapshots, the connector logs a warning for each zero date that it reads.
 To silence these warnings, set the level of the `io.debezium.connector.oracle.OracleConnection.ZeroDates` logger to `ERROR`.
+
 To replace zero dates in `DATE` and `TIMESTAMP` columns with a value of your choice, use the xref:debezium-oracle-connector-custom-converters-zero-date-fallback[zero date fallback converter].
 
 // Type: reference
@@ -3294,10 +3346,12 @@ For example, if the database encoding is `WE8ISO8859P1`, this field would need t
 
 |===
 
+// Type: reference
+// Title: {prodname} Oracle connector zero date fallback converter
 [id="debezium-oracle-connector-custom-converters-zero-date-fallback"]
 === Zero date fallback
 
-By default, the connector emits an Oracle xref:oracle-temporal-types-zero-dates[zero date] in the same way as an absent value: `null` for an optional column, the column default for a `NOT NULL` column with a default value, or the epoch otherwise.
+By default, the connector emits an Oracle xref:oracle-temporal-types-zero-dates[zero date] in the same way that it emits an absent value: as `null` for an optional column, as the column default for a NOT NULL column with a default value, or as the epoch for all other columns.
 To replace zero dates with a value of your choice, you can configure {prodname} to use the `ZeroDateFallbackConverter`.
 The converter applies to `DATE` and `TIMESTAMP` columns; it does not apply to `TIMESTAMP WITH TIME ZONE` or `TIMESTAMP WITH LOCAL TIME ZONE` columns, which always use the default zero date handling.
 The converter emits `DATE` and `TIMESTAMP(0 - 3)` columns as `io.debezium.time.Timestamp`, `TIMESTAMP(4 - 6)` columns as `io.debezium.time.MicroTimestamp`, and `TIMESTAMP(7 - 9)` columns as `io.debezium.time.NanoTimestamp`, regardless of the `time.precision.mode`.
@@ -3434,6 +3488,7 @@ To enable the connector to capture a table with a name that matches any of the p
 // Type: procedure
 // ModuleID: preparing-oracle-databases-for-use-with-debezium
 // Title: Preparing Oracle databases for use with {prodname}
+[id="oracle-preparing-the-database"]
 === Preparing the database
 
 Before you deploy the {prodname} Oracle connector, you must configure the Oracle database to run in archive log mode and enable supplemental logging.
@@ -3739,12 +3794,21 @@ A standby database provides a synchronized copy of the primary instance.
 In the event of a primary database failure, standby databases provide for continuous availability, and disaster recovery.
 Oracle makes use of both physical and logical standby databases.
 
-.Physical standbys
+// Type: concept
+// ModuleID: physical-and-logical-oracle-standby-databases
+// Title: Physical and logical Oracle standby databases
+[id="oracle-physical-and-logical-standby-databases"]
+==== Physical and logical standby databases
+
+Oracle standby databases are either physical or logical, and the type determines how the {prodname} Oracle connector captures change events from the standby.
+The following list describes each type:
+
+Physical standbys::
 A physical standby is an exact, block-for-block copy of the primary production database, and its system change number (SCN) values are identical to those of the primary.
 The {prodname} Oracle connector can capture change events from a physical standby database by connecting to the primary for snapshots and metadata queries while streaming changes from the standby.
 You can xref:configuring-the-debezium-oracle-connector-to-capture-events-from-a-physical-standby[configure the {prodname} Oracle connector to capture changes from a physical standby database].
 
-.Logical standbys
+Logical standbys::
 A logical standby contains the same logical data as the primary, but data might be stored in a different physical manner.
 SCN offsets in a logical standby differ from the offsets in the primary database.
 You can xref:configuring-the-debezium-oracle-connector-to-capture-events-from-a-logical-standby[configure the {prodname} Oracle connector to capture changes from a logical standby database].
@@ -3753,6 +3817,7 @@ You can xref:configuring-the-debezium-oracle-connector-to-capture-events-from-a-
 // Type: concept
 // Title: Capturing data from an Oracle failover database
 // ModuleID: capturing-data-from-an-oracle-failover-database
+[id="oracle-failover-databases"]
 ==== Failover databases
 
 When you set up a failover database, it is generally best practice to use a physical standby database rather than a logical standby database.
@@ -3967,13 +4032,6 @@ To deploy a {prodname} Oracle connector, you install the {prodname} Oracle conne
 
 . Download the {prodname} https://repo1.maven.org/maven2/io/debezium/debezium-connector-oracle/{debezium-version}/debezium-connector-oracle-{debezium-version}-plugin.tar.gz[Oracle connector plug-in archive].
 . Extract the files into your Kafka Connect environment.
-ifdef::product[]
-. Download the link:https://repo1.maven.org/maven2/com/oracle/database/jdbc/ojdbc11/{ojdbc-version}/ojdbc11-{ojdbc-version}.jar[JDBC driver for Oracle] from Maven Central and extract the downloaded driver file to the directory that contains the {prodname} Oracle connector JAR file.
-+
-NOTE: If you use the {prodname} Oracle connector with Oracle XStream, obtain the JDBC driver as part of the Oracle Instant Client package.
-For more information, see xref:obtaining-oracle-jdbc-driver-and-xstreams-api-files[].
-. Download the link:https://repo1.maven.org/maven2/com/oracle/database/xml/xdb/{ojdbc-version}/xdb-{ojdbc-version}.jar[XDB library for Oracle] from Maven Central and extract the downloaded file to the directory that contains the {prodname} Oracle connector JAR file.
-endif::product[]
 . Add the directory with the JAR files to {link-kafka-docs}/#connectconfigs[Kafka Connect's `plugin.path`].
 . Restart your Kafka Connect process to pick up the new JAR files.
 
@@ -3985,13 +4043,7 @@ endif::community[]
 
 ifdef::product[]
 To deploy a {prodname} Oracle connector, use {StreamsName} to automatically create a Kafka Connect image that includes the connector plug-in.
-
-[IMPORTANT]
-====
-Due to licensing requirements, the {prodname} Oracle connector archive does not include the Oracle JDBC driver that the connector requires to connect to an Oracle database.
-To enable the connector to access the database, you must add the driver to your connector environment.
-For more information, see xref:obtaining-the-oracle-jdbc-driver[Obtaining the Oracle JDBC driver].
-====
+Before you deploy the connector, you must add the Oracle JDBC driver and the Oracle XDB library to your connector environment, as described in xref:obtaining-the-oracle-jdbc-driver[Obtaining the Oracle JDBC driver].
 
 .Additional resources
 
@@ -4004,6 +4056,12 @@ For more information, see xref:obtaining-the-oracle-jdbc-driver[Obtaining the Or
 Due to licensing requirements, the Oracle JDBC driver file that {prodname} requires to connect to an Oracle database is not included in the {prodname} Oracle connector archive.
 The driver is available for download from Maven Central.
 To add the connector to your Kafka Connect image, add the Maven Central location for the driver to `builds.plugins.artifact.url` in the `KafkaConnect` custom resource as shown in xref:using-streams-to-deploy-debezium-oracle-connectors[].
+
+The connector also requires the link:https://repo1.maven.org/maven2/com/oracle/database/xml/xdb/{ojdbc-version}/xdb-{ojdbc-version}.jar[XDB library for Oracle], which is likewise not included in the connector archive.
+Add the Maven Central location of the XDB library to `builds.plugins.artifact.url` in the same way.
+
+NOTE: If you use the {prodname} Oracle connector with Oracle XStream, obtain the JDBC driver as part of the Oracle Instant Client package.
+For more information, see xref:obtaining-oracle-jdbc-driver-and-xstreams-api-files[].
 
 // Type: concept
 [id="openshift-streams-oracle-connector-deployment"]
@@ -4494,31 +4552,31 @@ endif::community[]
 For more information, see the xref:oracle-connector-snapshot-mode-options[table of `snapshot.mode` options].
 
 ifdef::community[]
-|[[oracle-property-snapshot-mode-configuration-based-snapshot-data]]<<oracle-property-configuration-based-snapshot-data, `+snapshot.mode.configuration.based.snapshot.data+`>>
+|[[oracle-property-snapshot-mode-configuration-based-snapshot-data]]<<oracle-property-snapshot-mode-configuration-based-snapshot-data, `+snapshot.mode.configuration.based.snapshot.data+`>>
 |false
 |If the `snapshot.mode` is set to `configuration_based`, set this property to specify whether the connector includes table data when it performs a snapshot.
 endif::community[]
 
 ifdef::community[]
-|[[oracle-property-snapshot-mode-configuration-based-snapshot-schema]]<<oracle-property-configuration-based-snapshot-schema, `+snapshot.mode.configuration.based.snapshot.schema+`>>
+|[[oracle-property-snapshot-mode-configuration-based-snapshot-schema]]<<oracle-property-snapshot-mode-configuration-based-snapshot-schema, `+snapshot.mode.configuration.based.snapshot.schema+`>>
 |false
 |If the `snapshot.mode` is set to `configuration_based`, set this property to specify whether the connector includes the table schema when it performs a snapshot.
 endif::community[]
 
 ifdef::community[]
-|[[oracle-property-snapshot-mode-configuration-based-start-stream]]<<oracle-property-configuration-based-start-stream, `+snapshot.mode.configuration.based.start.stream+`>>
+|[[oracle-property-snapshot-mode-configuration-based-start-stream]]<<oracle-property-snapshot-mode-configuration-based-start-stream, `+snapshot.mode.configuration.based.start.stream+`>>
 |false
 |If the `snapshot.mode` is set to `configuration_based`, set this property to specify whether the connector begins to stream change events after a snapshot completes.
 endif::community[]
 
 ifdef::community[]
-|[[oracle-property-snapshot-mode-configuration-based-snapshot-on-schema-error]]<<oracle-property-configuration-based-snapshot-on-schema-error, `+snapshot.mode.configuration.based.snapshot.on.schema.error+`>>
+|[[oracle-property-snapshot-mode-configuration-based-snapshot-on-schema-error]]<<oracle-property-snapshot-mode-configuration-based-snapshot-on-schema-error, `+snapshot.mode.configuration.based.snapshot.on.schema.error+`>>
 |false
 |If the `snapshot.mode` is set to `configuration_based`, set this property to specify whether the connector includes table schema in a snapshot if the schema history topic is not available.
 endif::community[]
 
 ifdef::community[]
-|[[oracle-property-snapshot-mode-configuration-based-snapshot-on-data-error]]<<oracle-property-configuration-based-snapshot-on-data-error, `+snapshot.mode.configuration.based.snapshot.on.data.error+`>>
+|[[oracle-property-snapshot-mode-configuration-based-snapshot-on-data-error]]<<oracle-property-snapshot-mode-configuration-based-snapshot-on-data-error, `+snapshot.mode.configuration.based.snapshot.on.data.error+`>>
 |false
 |If the `snapshot.mode` is set to `configuration_based`, this property specifies whether the connector attempts to snapshot table data if it does not find the last committed offset in the transaction log.
 Set the value to `true` to instruct the connector to perform a new snapshot.
@@ -4579,13 +4637,13 @@ Set one of the following options:
 `select_all`:: The connector performs a `select all` query by default, optionally adjusting the columns selected based on the column include and exclude list configurations.
 
 ifdef::community[]
-`custom`:: The connector performs a snapshot query according to the implementation specified by the xref:oracle-property-snapshot-snapshot-query-mode-custom-name[`snapshot.query.mode.custom.name`] property, which defines a custom implementation of the `io.debezium.spi.snapshot.SnapshotQuery` interface.
+`custom`:: The connector performs a snapshot query according to the implementation specified by the xref:oracle-property-snapshot-query-mode-custom-name[`snapshot.query.mode.custom.name`] property, which defines a custom implementation of the `io.debezium.spi.snapshot.SnapshotQuery` interface.
 endif::community[]
 
 This setting enables you to manage snapshot content in a more flexible manner compared to using the xref:oracle-property-snapshot-select-statement-overrides[`snapshot.select.statement.overrides`] property.
 
 ifdef::community[]
-|[[oracle-property-snapshot-snapshot-query-mode-custom-name]]<<oracle-property-snapshot-query-mode-custom-name, `+snapshot.query.mode.custom.name+`>>
+|[[oracle-property-snapshot-query-mode-custom-name]]<<oracle-property-snapshot-query-mode-custom-name, `+snapshot.query.mode.custom.name+`>>
 |No default
 | When xref:oracle-property-snapshot-query-mode[`snapshot.query.mode`] is set to `custom`, use this setting to specify the name of the custom implementation provided in the `name()` method that is defined by the 'io.debezium.spi.snapshot.SnapshotQuery' interface.
 For more information, see xref:connector-custom-snapshot[custom snapshotter SPI].
@@ -5016,6 +5074,13 @@ Set the value to `0` to use the JDBC driver's default fetch size.
 
 See xref:oracle-transaction-metadata[Transaction Metadata] for additional details.
 
+|[[oracle-property-transaction-metadata-factory]]<<oracle-property-transaction-metadata-factory, `+transaction.metadata.factory+`>>
+|`io.debezium.pipeline.txmetadata.DefaultTransactionMetadataFactory`
+|Determines the class that the connector uses to track transaction context and build the data structures and schemas to represent transactions.
+The class must implement `io.debezium.pipeline.txmetadata.spi.TransactionMetadataFactory`.
+A custom factory can provide its own transaction context, which the connector stores in and restores from the connector offsets, so that the context can keep additional per-transaction state across connector restarts.
+For more information, see xref:oracle-transaction-metadata[Transaction Metadata].
+
 |[[oracle-property-log-mining-read-only]]<<oracle-property-log-mining-read-only, `+log.mining.read.only+`>>
 |`false`
 |When set to `true`, the connector does not attempt to flush the LGWR buffer to disk, allowing it to connect to read-only databases such as logical standbys or physical standbys.
@@ -5122,14 +5187,15 @@ This property does not apply if `log.mining.strategy` is set to `redo_log_catalo
 
 `memory`:: Uses the JVM process' heap to buffer all transaction data.
 Set this option if you don't expect the connector to process a high number of long-running or large transactions.
-When this option is active, the buffer state is not persisted across restarts.
-Following a restart, recreate the buffer from the SCN value of the current offset.
 ifdef::community[]
 
-`infinispan_embedded`:: This option uses an embedded Infinispan cache to buffer transaction data and persist it to disk.
+`infinispan_embedded`:: This option uses an embedded Infinispan cache to buffer transaction data, which can overflow to disk.
 
-`infinispan_remote`:: This option uses a remote Infinispan cluster to buffer transaction data and persist it to disk.
+`infinispan_remote`:: This option uses a remote Infinispan cluster to buffer transaction data.
 endif::community[]
+
+With every buffer type, the buffer state is not reused across restarts.
+Following a restart, the connector recreates the buffer from the SCN value of the current offset.
 
 |[[oracle-property-log-mining-buffer-track-rs-id]]<<oracle-property-log-mining-buffer-track-rs-id, `+log.mining.buffer.track.rs_id+`>>
 |`true`
@@ -5170,7 +5236,31 @@ When disabled, the transaction buffer will not store the information, reducing t
 |`0`
 |The maximum number of events a transaction is capable of having in the transaction buffer.
 Transactions with event counts that exceed this threshold not be emitted and will be abandoned.
+Changes that a `ROLLBACK TO SAVEPOINT` undoes count toward the threshold, because they are only left out when the transaction commits.
 The default behavior is there is no transaction event threshold.
+
+|[[oracle-property-log-mining-buffer-chunk-size]]<<oracle-property-log-mining-buffer-chunk-size, `+log.mining.buffer.chunk.size+`>>
+|`65536`
+|The size in bytes of the chunks in which the transaction buffer stores the redo SQL and other values of the consecutive events of a transaction.
+A full chunk is compressed as xref:oracle-property-log-mining-buffer-compression[`log.mining.buffer.compression`] specifies, and stored on the heap for the `memory` buffer type, or in the `events` cache for the Ehcache and Infinispan buffer types.
+
+|[[oracle-property-log-mining-buffer-compression]]<<oracle-property-log-mining-buffer-compression, `+log.mining.buffer.compression+`>>
+|`lz4`
+|Specifies how the transaction buffer compresses a payload chunk once it is full.
+Compression reduces the space that the redo SQL of a transaction occupies, on the heap or in the `events` cache, at the cost of compressing each chunk while mining and decompressing it when the transaction commits.
+Specify one of the following values:
+
+`lz4`:: The connector compresses each full chunk with LZ4.
+`none`:: The connector does not compress chunks.
+Use this value where space is plentiful or the stored data does not compress well.
+
+|[[oracle-property-log-mining-buffer-growth-max]]<<oracle-property-log-mining-buffer-growth-max, `+log.mining.buffer.growth.max+`>>
+|`65536`
+|The most event slots by which the transaction buffer grows the per-event arrays of a transaction at a time.
+The arrays double until a growth step reaches this value, and grow by this value from then on, which bounds the unused slots of a large transaction.
+Every buffer type keeps these arrays on the heap.
+The connector copies the arrays each time they grow, so a lower value copies the events of a large transaction more often.
+The value must be at least `1024`.
 
 ifdef::community[]
 |[[oracle-property-log-mining-buffer-infinispan-cache-global]]<<oracle-property-log-mining-buffer-infinispan-cache-global, `+log.mining.buffer.infinispan.cache.global+`>>
@@ -5178,56 +5268,30 @@ ifdef::community[]
 |The XML configuration for the Infinispan global configuration.
 For more information, see xref:oracle-event-buffering-infinispan[Infinispan event buffering].
 
-|[[oracle-property-log-mining-buffer-infinispan-cache-transactions]]<<oracle-property-log-mining-buffer-infinispan-cache-transactions, `+log.mining.buffer.infinispan.cache.transactions+`>>
-|No default
-|The XML configuration for the Infinispan transaction cache.
-For more information, see xref:oracle-event-buffering-infinispan[Infinispan event buffering].
-
 |[[oracle-property-log-mining-buffer-infinispan-cache-events]]<<oracle-property-log-mining-buffer-infinispan-cache-events, `+log.mining.buffer.infinispan.cache.events+`>>
 |No default
 |The XML configuration for the Infinispan events cache.
+Each entry of this cache is a chunk of the redo SQL and other values of consecutive events of a transaction.
 For more information, see xref:oracle-event-buffering-infinispan[Infinispan event buffering].
-
-|[[oracle-property-log-mining-buffer-infinispan-cache-processed-transactions]]<<oracle-property-log-mining-buffer-infinispan-cache-processed-transactions, `+log.mining.buffer.infinispan.cache.processed_transactions+`>>
-|No default
-|The XML configuration for the Infinispan processed transactions cache.
-For more information, see xref:oracle-event-buffering-infinispan[Infinispan event buffering].
-
-|[[oracle-property-log-mining-buffer-infinispan-cache-schema-changes]]<<oracle-property-log-mining-buffer-infinispan-cache-schema-changes, `+log.mining.buffer.infinispan.cache.schema_changes+`>>
-|No default
-|The XML configuration for the Infinispan schema changes cache.
 
 |[[oracle-property-log-mining-buffer-ehcache-global-config]]<<oracle-property-log-mining-buffer-ehcache-global-config, `+log.mining.buffer.ehcache.global.config+`>>
 |No default
 |The XML configuration for the Ehcache global configuration.
 For more information, see xref:oracle-event-buffering-ehcache[Ehcache event buffering].
 
-|[[oracle-property-log-mining-buffer-ehcache-transactions-config]]<<oracle-property-log-mining-buffer-ehcache-transactions-config, `+log.mining.buffer.ehcache.transactions.config+`>>
-|No default
-|The XML configuration for the Ehcache transactions configuration.
-For more information, see xref:oracle-event-buffering-ehcache[Ehcache event buffering].
-
-|[[oracle-property-log-mining-buffer-ehcache-processedtransactions-config]]<<oracle-property-log-mining-buffer-ehcache-processedtransactions-config, `+log.mining.buffer.ehcache.processedtransactions.config+`>>
-|No default
-|The XML configuration for the Ehcache processed/emitted transactions configuration.
-For more information, see xref:oracle-event-buffering-ehcache[Ehcache event buffering].
-
-|[[oracle-property-log-mining-buffer-ehcache-schemachanges-config]]<<oracle-property-log-mining-buffer-ehcache-schemachanges-config, `+log.mining.buffer.ehcache.schemachanges.config+`>>
-|No default
-|The XML configuration for the Ehcache schema changes configuration.
-For more information, see xref:oracle-event-buffering-ehcache[Ehcache event buffering].
-
 |[[oracle-property-log-mining-buffer-ehcache-events-config]]<<oracle-property-log-mining-buffer-ehcache-events-config, `+log.mining.buffer.ehcache.events.config+`>>
 |No default
 |The XML configuration for the Ehcache events configuration.
+Each entry of this cache is a chunk of the redo SQL and other values of consecutive events of a transaction.
 For more information, see xref:oracle-event-buffering-ehcache[Ehcache event buffering].
 
 |[[oracle-property-log-mining-buffer-drop-on-stop]]<<oracle-property-log-mining-buffer-drop-on-stop, `+log.mining.buffer.drop.on.stop+`>>
 |`false`
 |Specifies whether the buffer state is deleted after the connector stops in a graceful, expected way.
 
-This setting only impacts buffer implementations that persist state across restarts, such as `infinispan`.
-The default behavior is that the buffer state is always retained between restarts.
+This setting only impacts buffer implementations that store state outside the JVM heap, such as `infinispan`.
+When set to `false`, the buffer state is left in place when the connector stops, and the connector clears it when it starts again.
+The connector never reuses the buffer state of a previous run; it mines the in-progress transactions again from its offsets.
 
 Set to `true` only in testing or development environments.
 endif::community[]
@@ -5380,20 +5444,6 @@ endif::product[]
 ifdef::community[]
 This configuration is ignored when using the XStream or OpenLogReplicator adapters.
 endif::community[]
-
-|[[oracle-property-log-mining-include-internal-events]]<<oracle-property-log-mining-include-internal-events, `+log.mining.include.internal.events+`>>
-|`false`
-|Specifies whether the connector captures `INTERNAL` events.
-Set one of the following values:
-`false`:: (default) The connector does not capture `INTERNAL` events.
-Set this option to reduce the volume of redo log data that the connector processes.
-After a partial rollback of a transaction that modifies externally stored LOB data, the connector might emit change events for rolled-back statements, or change events that contain stale values for the affected LOB fields.
-This option applies regardless of the `lob.enabled` setting.
-
-`true`:: The connector captures `INTERNAL` events.
-Set this option to enable the connector to accurately handle `ROLLBACK TO SAVEPOINT` operations for tables with out-of-line LOB columns.
-This option can result in an increased volume of redo log data.
-For more information, see xref:capturing-large-object-data[Capturing large object data].
 
 |[[oracle-property-lob-enabled]]<<oracle-property-lob-enabled, `+lob.enabled+`>>
 |`false`
@@ -5645,7 +5695,7 @@ Each key represents a tag for the MBean object name, and the corresponding value
 The connector appends the specified tags to the base MBean object name.
 Tags can help you to organize and categorize metrics data.
 You can define tags to identify particular application instances, environments, regions, versions, and so forth.
-For more information, see xref:customized-mbean-names[Customized MBean names].
+For more information, see xref:oracle-customized-mbean-names[Customized MBean names].
 
 |[[oracle-property-custom-sanitize-pattern]]<<oracle-property-custom-sanitize-pattern, `custom.sanitize.pattern`>>
 |`.*secret$\|.*password$\|.*sasl\.jaas\.config$\|.*basic\.auth\.user\.info$\|.*registry\.auth\.client-secret`
@@ -5795,6 +5845,7 @@ Please refer to the {link-prefix}:{link-debezium-monitoring}#monitoring-debezium
 // Type: concept
 // ModuleID: monitoring-debezium-oracle-connectors-customized-mbean-names
 // Title: Customized names for Oracle connector snapshot and streaming MBean objects
+[id="oracle-customized-mbean-names"]
 === Customized MBean names
 
 include::{partialsdir}/modules/all-connectors/frag-common-mbean-name.adoc[leveloffset=+1,tags=mbeans-shared]
@@ -6008,6 +6059,7 @@ For more information, see xref:oracle-property-log-mining-transaction-retention-
 |[[oracle-streaming-metrics-number-of-events-in-buffer]]<<oracle-streaming-metrics-number-of-events-in-buffer, `+NumberOfEventsInBuffer+`>>
 |`long`
 |The number of events in the transaction buffer.
+This includes changes that a `ROLLBACK TO SAVEPOINT` undid, because the connector leaves them out only when the transaction commits.
 
 |[[oracle-streaming-metrics-number-of-active-transactions]]<<oracle-streaming-metrics-number-of-active-transactions, `+NumberOfActiveTransactions+`>>
 |`long`
@@ -6088,6 +6140,14 @@ Unlike xref:oracle-streaming-metrics-abandoned-transaction-count[`AbandonedTrans
 |The number of times that the system change number was checked for advancement and remains unchanged.
 A high value can indicate that a long-running transactions is ongoing and is preventing the connector from flushing the most recently processed system change number to the connector's offsets.
 When conditions are optimal, the value should be close to or equal to `0`.
+
+|[[oracle-streaming-metrics-ambiguous-transaction-id-count]]<<oracle-streaming-metrics-ambiguous-transaction-id-count, `+AmbiguousTransactionIdCount+`>>
+|`long`
+|The number of times that a row whose transaction id has no sequence matched more than one transaction in flight with the same undo segment and slot.
+LogMiner reports a transaction id without its sequence when the transaction started before the mining session.
+Oracle reuses an undo slot only after its transaction has ended, so the connector assigns the row to the most recent of those transactions.
+The connector counts this, and logs a warning, once per mining pass for each older transaction, for as long as that transaction remains in the buffer.
+A value greater than `0` means that the connector never saw the commit or rollback for one or more transactions.
 
 |[[oracle-streaming-metrics-total-schema-change-parse-error-count]]<<oracle-streaming-metrics-total-schema-change-parse-error-count, `+TotalSchemaChangeParseErrorCount+`>>
 |`int`
@@ -6674,9 +6734,6 @@ The {prodname} Oracle connector by default ingests changes using native Oracle L
 The connector can be toggled to use Oracle XStream instead.
 To configure the connector to use Oracle XStream, you must apply specific database and connector configurations that differ from those that you use with LogMiner.
 
-ifdef::product[]
-[IMPORTANT]
-endif::product[]
 .Prerequisites
 
 * To use the XStream API, you must have a license for the GoldenGate product.
@@ -6685,6 +6742,7 @@ Installing GoldenGate is not required.
 // Type: procedure
 // ModuleID: preparing-oracle-xstream-databases-for-use-with-debezium
 // Title: Preparing Oracle XStream databases for use with {prodname}
+[id="oracle-xstream-preparing-the-database"]
 === Preparing the Database
 
 Before you configure the {prodname} Oracle connector to use XStream, you must prepare the Oracle database by enabling archive log mode and supplemental logging.
@@ -6769,6 +6827,7 @@ sqlplus sys/top_secret@//localhost:1521/ORCLCDB as sysdba
 // Type: procedure
 // ModuleID: creating-an-xstream-user-for-the-debezium-oracle-connector
 // Title: Creating an XStream user for the {prodname} Oracle connector
+[id="oracle-xstream-creating-connector-user"]
 ==== Creating the connector's XStream user
 
 The connector's XStream user requires a dedicated tablespace and a set of privileges that grant access to the database views and objects needed for change data capture.
@@ -6804,6 +6863,7 @@ sqlplus sys/top_secret@//localhost:1521/ORCLCDB as sysdba
 // Type: procedure
 // ModuleID: creating-an-xstream-outbound-server
 // Title: Creating an XStream outbound server
+[id="oracle-xstream-create-outbound-server"]
 === Create an XStream Outbound Server
 
 Create an https://docs.oracle.com/en/database/oracle/oracle-database/19/xstrm/xstream-out-concepts.html[XStream Outbound server].

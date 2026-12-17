@@ -33,10 +33,12 @@ ani-sha,Anisha Mohanty
 anilabhabaral,Anilabha Baral
 anjeongkyun,Jeongkyun An
 anlowee,Xiaochong(Eddy) Wei
+answndud,MJY
 antonio0,Antonio Marino
 aqhil07,Mohammad Akhil
 archiedx,Archie David
 ARepin,Anton Repin
+arkhipovantony-java,Anton Arkhipov
 arosenber,Aaron Rosenberg
 ArtDu,Artyom Dubinin
 ArthurLR,Arthur Le Ray
@@ -156,6 +158,7 @@ Guntupalli-Sabarish,Guntupalli Chinmayai Sai Sabarish
 gurpiarbassi,Gurps Bassi
 gvaquez-ubi,Gilles Vaquez
 gzemlianyi,Georgii Zemlianyi
+Haebuk,Jaesung Ryu
 hagar-yasser1,Hagar Yasser
 HarisBinSaif,Haris Bin Saif
 harveyyue,Harvey Yue
@@ -166,6 +169,7 @@ henm,Matthias Hengel
 Himanshu-LT,Himanshu Mishra
 hiscat,My Lang Pangzi
 Hisoka-X,Jia Fan
+hjiang99,Hong Jiang
 hpgrahsl,Hans-Peter Grahsl
 huongcb_dep_trai,Cao Ba Huong
 Hussain,Mohamed Pudukulathan
@@ -185,6 +189,7 @@ JacobF7,Jacob Falzon
 JanHendrikDolling,Jan Hendrik Dolling
 janjwerner-confluent,Jan Werner
 janwaleed09,Jan Mohr
+Jayaram-max,Jayaram H R
 jbarrieault,Jacob Barrieault
 jbragg,Jordan Bragg
 jcechace,Jakub Cechacek
@@ -255,12 +260,14 @@ marian-derias,Marian Derias
 markallanson,Mark Allanson
 markducommun,Mark Ducommun
 marmichalski,Marcin Michalski
+martinzuern,Martin Zürn
 martper2,Martín Pérez
 Martynov Maxim,Maxim Martynov
 matan-cohen,Matan Cohen
 Matei-Gatin,Matei Alexandru Gatin
 mateuszmichalik-collab,Mateusz Michalik
 mateuszmichalik1993,Mateusz Michalik
+MatheusFlausino,Matheus Flausino
 mathewjustin,Justin Mathew
 matt.bayley,Matt Bayley
 Maxbey,Maksim Beiner
@@ -272,6 +279,7 @@ mfvitale,Mario Fiore Vitale
 mhejnas,Matt Hejnas
 michal-k-gl,Michal Pioun
 michal.kluz,Michal Pioun
+mightbeanshuu,Anshu Aman
 miguelbirdie,Miguel Angel Sotomayor
 minleejae,Minjae Lee
 miphik,Andrey Savchuk
@@ -362,6 +370,7 @@ rossd-bitquill,Ross Dutkiewicz
 rrh,René Rütter
 ryanvanhuuksloot,Ryan van Huuksloot
 s0r01ed,Sagar Rao
+Sa-sketch-max,Sahil Sha
 Sage-Pierce,Sage Pierce
 sagnghos,Sagnik Ghosh
 sahapasci,Sahap Asci
@@ -438,6 +447,7 @@ Unidade,Dario Rodrigues
 vaibhav8a,Vaibhav Srivastava
 vanhoale,Hoa Le
 VanKhanhAnny,Anny Dang
+varunnthakuur,Varun Thakur
 vatsalyagoel,Vatsalya Goel
 vetruvet,Val Trubachev
 vibhamarpalle,Vibha Marpalle

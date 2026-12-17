@@ -16,29 +16,27 @@ ifdef::community[]
 :source-highlighter: highlight.js
 
 toc::[]
-
-[[jdbc-overview]]
-== Overview
 endif::community[]
 
 The {prodname} JDBC connector is a Kafka Connect sink connector implementation that can consume events from multiple source topics, and then write those events to a relational database by using a JDBC driver.
+
+// Type: concept
+// ModuleID: overview-of-debezium-jdbc-connector
+// Title: Overview of {prodname} JDBC connector
+[[jdbc-overview]]
+== Overview
+
 You can use this connector with a range of databases.
 It provides support for the following database dialects:
 
-ifdef::community[]
 * CockroachDB
-endif::community[]
 * Db2
 * MySQL
 * Oracle
 * PostgreSQL
-ifdef::community[]
 * SingleStore
-endif::community[]
 * SQL Server
-ifdef::community[]
 * StarRocks
-endif::community[]
 
 // Type: assembly
 // ModuleID: debezium-jdbc-connector-how-the-debezium-connector-works
@@ -68,6 +66,7 @@ ifdef::community[]
 * xref:jdbc-starrocks-targets[StarRocks sink targets]
 * xref:jdbc-cockroachdb-targets[CockroachDB sink targets]
 endif::community[]
+* xref:jdbc-error-handling-and-dead-letter-queues[Error handling and dead letter queues]
 
 // Type: concept
 // Title: Description of how the {prodname} JDBC connector consumes complex change events
@@ -88,7 +87,7 @@ The {prodname} JDBC sink connector is not designed to read from schema change to
 If your source connector is configured to capture schema changes, in the JDBC connector configuration, set the xref:jdbc-property-connection-topics[`topics`] or xref:jdbc-property-connection-topics-regex[`topics.regex`] properties so that the connector does not consume from schema change topics.
 ====
 
-// Type:concept
+// Type: concept
 // Title: Description of {prodname} JDBC connector at-least-once delivery
 // ModuleID: debezium-jdbc-connector-description-of-at-least-once-delivery
 [[jdbc-at-least-once-delivery]]
@@ -329,20 +328,9 @@ Route all dependent events through the same Kafka partition, and preserve the so
 For a table with dependencies between arbitrary rows, use a single partition for its Kafka topic.
 Setting `tasks.max=1` is not sufficient to restore ordering between records that are already in different partitions.
 
-Reduction buffering disabled::
-Retain the default value (`false`) of the xref:jdbc-property-use-reduction-buffer[`use.reduction.buffer`] property.
-Reduction by primary key can remove intermediate row states that are required to satisfy secondary unique constraints.
-
-ifdef::community[]
 Disable deduplication buffer::
 Disable deduplication buffer by setting xref:jdbc-property-buffer-mode[`buffer.mode`] to `passthrough`.
 Deduplication by primary key can remove intermediate row states that are required to satisfy secondary unique constraints.
-
-[NOTE]
-====
-Deduplication buffer was introduced with the sink framework (as the default) in {prodname} version 3.8.0.Alpha1 and newer versions, or when enabling the sink framework mode (`internal.enable.sces=true`) in older versions of {prodname}.
-====
-endif::community[]
 
 Batch size set to `1` (does not apply to all dialects)::
 Set the value of the xref:jdbc-property-batch-size[`batch.size`] property to `1` if any batches might contain multiple events for a primary key that is not defined in the destination table.
@@ -445,6 +433,9 @@ To explicitly preserve the case of the table and field names that are present in
 When this options is set, when an incoming event is for a topic called `orders`, and the destination database dialect is Oracle, the connector creates a table with the name `orders`, because the constructed SQL defines the name of the table as `"orders"`.
 Enabling quoting results in the same behavior when the connector creates column names.
 
+// Type: concept
+// ModuleID: debezium-jdbc-connector-connection-idle-timeouts
+// Title: Connection idle timeouts in the {prodname} JDBC sink connector
 [[jdbc-connection-idle-timeouts]]
 === Connection Idle Timeouts
 
@@ -476,14 +467,13 @@ You can customize the Agroal connection pool by setting properties in the `hiber
 In the preceding example, the setting of the hibernate.agroal.idleValidation property configures the connection pool to perform idle timeout tests every 300 seconds.
 After you apply the configuration, the connection pool begins to assess unused connections every five minutes.
 
-ifdef::community[]
 // Type: concept
 // Title: Batching and buffering
 // ModuleID: debezium-jdbc-connector-batching-and-buffering
 [[jdbc-sink-batching-and-buffering]]
 === Batching and buffering
 
-Starting with {prodname} version 3.8.0.Alpha1, the JDBC sink connector uses a shared sink connector framework that introduces a buffer and batch processing layer.
+The JDBC sink connector uses a shared sink connector framework that introduces a buffer and batch processing layer.
 The connector buffers incoming records and groups them into batches before writing them to the destination database.
 The xref:jdbc-property-batch-size[`batch.size`] property controls the maximum number of records per batch.
 
@@ -502,12 +492,6 @@ Records with a `null` key value are treated as keyless.
 Truncate events receive special handling in both modes.
 In `deduplication` mode, a truncate event removes all pending records for the affected table from the buffer before the truncate is enqueued, because the downstream truncate will clear the table anyway.
 In `passthrough` mode, all pending records are flushed into completed batches before the truncate is enqueued, ensuring that pre-truncate data is written to the destination before the table is cleared.
-
-[NOTE]
-====
-This functionality is part of the sink connector framework introduced in {prodname} version 3.8.0.Alpha1.
-====
-
 
 [[jdbc-singlestore-targets]]
 === SingleStore sink targets
@@ -588,6 +572,9 @@ The Kafka Connect `ARRAY` schema type is not mapped to the StarRocks `ARRAY` col
 
 To enable the JDBC connector to write to CockroachDB, you must specify a PostgreSQL JDBC URL in the connector's xref:jdbc-property-connection-url[`connection.url`] property, for example, `jdbc:postgresql://<_host_>:26257/<_database_>`.
 Because CockroachDB supports the PostgreSQL communication protocol, it works with the PostgreSQL JDBC driver that is included in the {prodname} JDBC connector archive.
+The driver uses the `OPERATOR(pg_catalog.~~)` operator when it looks up a target table by name.
+CockroachDB accepts the operator in the following patch releases and in later patch releases of the same version: v24.3.38, v25.2.30, v25.4.22, v26.2.13, v26.3.7, and v26.4.2.
+If CockroachDB runs a release that does not accept the operator, the connector fails with the error `at or near "~": syntax error` when it looks up a target table.
 
 As a sink target, CockroachDB supports idempotent writes through the same xref:jdbc-property-insert-mode[`insert.mode=upsert`] setting that the connector uses for other databases.
 For CockroachDB, the connector generates `INSERT ... ON CONFLICT ... DO UPDATE SET ...` statements.
@@ -605,14 +592,17 @@ For CockroachDB targets, {prodname} uses PostgreSQL-compatible mappings for most
 * `io.debezium.data.geometry.Geometry`, `io.debezium.data.geometry.Geography`, and `io.debezium.data.geometry.Point` logical values are written to the built-in CockroachDB `geometry` and `geography` types; no PostGIS extension schema is required.
 * `io.debezium.data.FloatVector` logical values are written to the CockroachDB `vector` column type, because CockroachDB has no `halfvec` type.
 * `io.debezium.data.SparseDoubleVector` is not supported.
-endif::community[]
 
+// Type: concept
+// ModuleID: debezium-jdbc-connector-error-handling-and-dead-letter-queues
 [[jdbc-error-handling-and-dead-letter-queues]]
 === Error handling and dead letter queues
 
+When the {prodname} JDBC sink connector is unable to write records to the target database, it can route them to a Kafka Connect dead letter queue, rather than stopping the connector task.
+
 When the connector fails to write a record to the target database for a reason that is not transient, for example, because the record violates a constraint, by default the failure stops the connector task.
 
-Starting with {prodname} 3.8.0.Alpha1 where the sink framework is enabled by default, or in {prodname} versions prior 3.8.0.Alpha1 when the shared change event sink framework is enabled (`internal.enable.sces` is set to `true`), the connector can route the failing records to the ErrantRecordReporter that the Kafka Connect runtime provides (see link:https://cwiki.apache.org/confluence/display/KAFKA/KIP-610%3A+Error+Reporting+in+Sink+Connectors[KIP-610]).
+The connector can route the failing records to the ErrantRecordReporter that the Kafka Connect runtime provides (see link:https://cwiki.apache.org/confluence/display/KAFKA/KIP-610%3A+Error+Reporting+in+Sink+Connectors[KIP-610]).
 When a batch fails with a non-transient error, the connector retries the records in the batch one at a time to isolate the failing records, routes only those records to the reporter, and continues to process the remaining records.
 Transient failures, such as failures that result from communication problems with the database, are not routed to the reporter; the connector retries them, based on the values of the xref:jdbc-property-flush-max-retries[`flush.max.retries`] and xref:jdbc-property-flush-retry-delay-ms[`flush.retry.delay.ms`] properties.
 
@@ -643,6 +633,9 @@ To avoid this, prefer the idempotent `upsert` mode when you enable a dead letter
 ====
 
 
+// Type: concept
+// ModuleID: debezium-jdbc-connector-changing-how-table-names-are-resolved
+// Title: Changing how the {prodname} JDBC sink connector resolves table names
 [[jdbc-changing-how-table-names-are-resolved]]
 === Changing how table names are resolved
 
@@ -684,6 +677,12 @@ Be sure to set the xref:jdbc-property-collection-naming-strategy[`collection.nam
 
 Before the {prodname} JDBC sink connector sends data to a sink database, it converts data types in the original source record to a corresponding type in the target system.
 Appropriate data type mapping ensures that the original data is accurately represented in the destination database.
+
+// Type: concept
+// ModuleID: debezium-jdbc-connector-primitive-and-logical-data-types
+// Title: How the {prodname} JDBC sink connector uses primitive and logical data types
+[[jdbc-primitive-and-logical-data-types]]
+=== Primitive and logical data types
 
 The {prodname} JDBC sink connector resolves a column's data type by using a logical or primitive type-mapping system.
 Primitive types include values such as integers, floating points, Booleans, strings, and bytes.
@@ -1152,8 +1151,10 @@ endif::product[]
 If there is not a direct mapping between one of the vector logical types and your target relational database's column types, you can use the `VectorToJsonConverter` to convert the vector logical type to JSON so that it can be written to any target relational database.
 ====
 
-[id="debezium-jdbc-sink-column-and-data-type-propagation"]
 // Type: concept
+// ModuleID: debezium-jdbc-connector-column-and-data-type-propagation
+// Title: How column and data type propagation affects JDBC data type mappings
+[id="debezium-jdbc-sink-column-and-data-type-propagation"]
 === Column and data type propagation
 
 In addition to the primitive and logical mappings shown in the preceding tables, if the source of the change events is a {prodname} source connector, the resolution of the column type, along with its length, precision, and scale, can be further influenced by enabling column or data type propagation.
@@ -1213,9 +1214,10 @@ endif::community[]
 The {prodname} JDBC connector provides several transformations that can be added to the connector configuration to modify the consumed events in-flight before they're processed by the connector.
 
 
-// Type: assembly
+// Type: reference
 // ModuleID: debezium-jdbc-connector-naming-transformations
 // Title: Transformation that alter topic names
+[[jdbc-naming-transformations]]
 === Naming transformations
 
 The {prodname} JDBC connector provides two naming transformations that you can apply to change the naming styles of topic or field names within an event.
@@ -1354,19 +1356,13 @@ endif::community[]
 
 ifdef::product[]
 To deploy a {prodname} JDBC connector, use {StreamsName} to automatically create a Kafka Connect image that includes the connector plug-in.
-
-[IMPORTANT]
-====
-Due to licensing requirements, the {prodname} JDBC connector archive does not include the drivers that {prodname} requires to connect to the Db2 and Oracle databases.
-To enable the connector to access these databases, you must add the drivers to your connector environment.
-For information about how to obtain drivers that are not supplied with the connector, see xref:debezium-jdbc-connector-obtaining-drivers-not-included-with-the-connector-files[Obtaining drivers not included in the connector archive].
-====
+Due to licensing requirements, the connector archive does not include the Db2 and Oracle drivers, so to use the connector with these databases you must first add them to your connector environment, as described in xref:debezium-jdbc-connector-obtaining-drivers-not-included-with-the-connector-files[Obtaining drivers not included in the connector archive].
 
 // Type: procedure
 [id="debezium-jdbc-connector-obtaining-drivers-not-included-with-the-connector-files"]
 === Obtaining JDBC drivers not included in the connector archive
 
-Due to licensing requirements, the JDBC driver files that {prodname} requires to connect to Db2 Database and Oracle Database are not included in the {prodname} JDBC connector archive.
+The JDBC driver files that {prodname} requires to connect to Db2 Database and Oracle Database are not included in the {prodname} JDBC connector archive.
 These drivers are available for download from Maven Central.
 To add the connector to your Kafka Connect image, add the Maven Central location for the driver to `builds.plugins.artifact.url` in the `KafkaConnect` custom resource as shown in xref:using-streams-to-deploy-debezium-jdbc-connectors[].
 
@@ -1676,15 +1672,14 @@ The service records the configuration and starts a sink connector task(s) that p
 * Writes the events to the configured database.
 endif::community[]
 
-// Type: assembly
-// Title: Monitoring {prodname} JDBC sink connector performance
+// Type: reference
+// Title: Metrics for monitoring {prodname} JDBC sink connector performance
 // ModuleID: monitoring-debezium-jdbc-sink-connector-performance
 [[jdbc-monitoring]]
 == Monitoring
 
 In addition to the built-in JMX metrics that Kafka Connect provides for every sink task (for example, record-throughput and batch metrics), the {prodname} JDBC sink connector exposes its own metrics under the `debezium.jdbc` JMX domain.
 These metrics describe what the connector applies to the target database, which the Kafka Connect metrics do not report.
-For non-delete records, the connector increments the insert, update, or upsert metric according to the configured xref:jdbc-property-insert-mode[`insert.mode`] value.
 
 The connector registers the following MBean while the task is running:
 
@@ -1696,27 +1691,19 @@ The following table describes the available metrics.
 |===
 |Attribute |Type |Description
 
-|`TotalNumberOfInsertEventsSeen`
+|`TotalNumberOfWrites`
 |`long`
-|The total number of insert operations that the connector applied to the target database when xref:jdbc-property-insert-mode[`insert.mode`] is set to `insert`.
+|The total number of write operations (INSERT, UPDATE or UPSERT events) that the connector applied to the target database.
 
-|`TotalNumberOfUpdateEventsSeen`
-|`long`
-|The total number of update operations that the connector applied to the target database when xref:jdbc-property-insert-mode[`insert.mode`] is set to `update`.
-
-|`TotalNumberOfUpsertEventsSeen`
-|`long`
-|The total number of upsert operations that the connector applied to the target database when xref:jdbc-property-insert-mode[`insert.mode`] is set to `upsert`.
-
-|`TotalNumberOfDeleteEventsSeen`
+|`TotalNumberOfDeletes`
 |`long`
 |The total number of delete operations that the connector applied to the target database.
 
-|`TotalNumberOfTruncateEventsSeen`
+|`TotalNumberOfTruncates`
 |`long`
 |The total number of truncate operations that the connector applied to the target database.
 
-|`NumberOfFilteredEvents`
+|`TotalNumberOfFilteredEvents`
 |`long`
 |The number of records that the connector skipped without applying them, for example because the table name could not be resolved, deletes or truncates are disabled, or the record is a schema-change event.
 
@@ -1732,10 +1719,6 @@ For more information, see xref:jdbc-error-handling-and-dead-letter-queues[Error 
 |`TotalNumberOfTablesAltered`
 |`long`
 |The total number of tables that the connector altered in the target database, for example to add a column for a newly appearing field. This metric increases only when xref:jdbc-property-schema-evolution[`schema.evolution`] is set to `basic`.
-
-|`Connected`
-|`boolean`
-|Indicates whether the connector currently has a connection to the target database.
 
 |===
 
@@ -1979,26 +1962,6 @@ After you enable batching, instead of submitting multiple SQL statements to the 
 Reducing the number of SQL statements in this way can improve performance for certain workloads.
 This optimization is compatible with `INSERT` and `UPSERT` modes.
 
-For topics that receive a high volume of updates for the same primary key, you can further improve the effectiveness of batching by setting <<jdbc-property-use-reduction-buffer, `+use.reduction.buffer+`>> to `true`.
-This setting enables the connector to combine multiple events for a primary key into a single final operation before it writes to the database.
-
-If a batch includes multiple events for the same primary key while `use.reduction.buffer` is set to `false`, the attempt to combine statements fails, and the database returns the following error:
-
-`ON CONFLICT command cannot affect row a second time.`
-
-The task then stops.
-
-ifdef::community[]
-[NOTE]
-====
-This issue is fixed in the sink connector framework mode (the default) in {prodname} version 3.8.0.Alpha1 and newer versions or when enabling the sink framework mode (`internal.enable.sces=true`) in older versions of {prodname}.
-
-In `deduplication` mode (xref:jdbc-property-buffer-mode[`buffer.mode=deduplication`]) it was working before,
-in `passthrough` mode (xref:jdbc-property-buffer-mode[`buffer.mode=passthrough`]) batches are split on duplicate keys and the issue does not occur.
-====
-endif::community[]
-
-
 For more information about how the connector's use of the UNNEST function improves write performance for PostgreSQL and CockroachDB databases, see the following resources:
 
 * link:https://www.tigerdata.com/blog/boosting-postgres-insert-performance["Boosting Postgres Insert Performance"^] in the Tiger Data blog.
@@ -2015,26 +1978,18 @@ SingleStore validates the resulting polygon on insertion.
 |Specifies whether the connector automatically sets an `IDENTITY_INSERT` before an `INSERT` or `UPSERT` operation into the identity column of SQL Server tables, and then unsets it immediately after the operation.
 When the default setting (`false`) is in effect, an `INSERT` or `UPSERT` operation into the `IDENTITY` column of a table results in a SQL exception.
 
-ifdef::community[]
 |[[jdbc-property-dialect-starrocks-catalog-name]]<<jdbc-property-dialect-starrocks-catalog-name, `+dialect.starrocks.catalog.name+`>>
 |No default
 |Specifies the name of the StarRocks catalog that the connector writes into.
 When this property is set, the connector executes `SET CATALOG <_name_>` on every new connection before any session work.
 The value must be a valid StarRocks catalog name, that is, it may contain only letters, digits, and underscores, and must not start with a digit; other values are rejected during configuration validation.
 The StarRocks JDBC driver also supports specifying the catalog directly in the connection URL, for example, `jdbc:starrocks://<_host_>:9030/<_catalog_>.<_database_>`.
-endif::community[]
 
 |[[jdbc-property-batch-size]]<<jdbc-property-batch-size, `+batch.size+`>>
 |`500`
 |Specifies how many records to attempt to batch together into the destination table.
 
-[NOTE]
-====
-Note that if you set `_consumer.max.poll.records_` in the Connect worker properties to a value lower than `_batch.size_`, batch processing will be caped by `_consumer.max.poll.records_` and the desired `_batch.size_` won’t be reached.
-You can also configure the connector’s underlying consumer’s `_max.poll.records_` using `_consumer.override.max.poll.records_` in the connector configuration.
-====
 
-ifdef::community[]
 |[[jdbc-property-buffer-mode]]<<jdbc-property-buffer-mode, `+buffer.mode+`>>
 |`deduplication`
 |Controls how records with the same key are handled within a batch.
@@ -2049,45 +2004,10 @@ When no primary key is configured, each record receives a unique sequence number
 
 For more details on how batching works, see xref:jdbc-sink-batching-and-buffering[].
 
-[NOTE]
-====
-This property is part of the sink connector framework introduced in {prodname} version 3.8.0.Alpha1.
-====
-endif::community[]
-
-
-|[[jdbc-property-use-reduction-buffer]]<<jdbc-property-use-reduction-buffer, `+use.reduction.buffer+`>>
-|`false`
-|Specifies whether to enable the {prodname} JDBC connector's reduction buffer.
-
-Choose one of the following settings:
-
-`false`:: (default) The connector writes each change event that it consumes from Kafka as a separate logical SQL change.
-`true`:: The connector uses the reduction buffer to reduce change events before it writes them to the sink database.
-That is, if multiple events refer to the same primary key, the connector consolidates the SQL queries and writes only a single logical SQL change, based on the row state that is reported in the most recent offset record.
-Choose this option to reduce the SQL load on the target database.
-Do not enable the reduction buffer if destination constraints create dependencies between records with different primary keys.
-Reduction by primary key can remove intermediate row states that are required to satisfy secondary unique constraints.
-
-To optimize query processing in a PostgreSQL sink database when the reduction buffer is enabled, you must also enable the database to execute the batched queries by adding the `reWriteBatchedInserts` parameter to the JDBC connection URL.
-
-ifdef::community[]
-[NOTE]
-====
-This property is deprecated and has no effect in {prodname} version 3.8.0.Alpha1 and newer versions or when using the sink framework mode. Replaced by xref:jdbc-property-buffer-mode[`buffer.mode`].
-====
-
-
 |[[jdbc-property-cloud-events-schema-name-pattern]]<<jdbc-property-cloud-events-schema-name-pattern, `+cloud.events.schema.name.pattern+`>>
 |`+.*CloudEvents\\.Envelope$+`
 |A regular expression pattern that the connector uses to identify CloudEvents messages by matching the schema name of incoming records.
 When a record's schema name matches this pattern, the connector treats the record as a CloudEvents envelope and extracts the payload accordingly.
-
-[NOTE]
-====
-This property is part of the sink connector framework introduced in {prodname} version 3.8.0.Alpha1.
-====
-endif::community[]
 
 |[[jdbc-property-field-include-list]]<<jdbc-property-field-include-list, `+field.include.list+`>>
 |_empty string_

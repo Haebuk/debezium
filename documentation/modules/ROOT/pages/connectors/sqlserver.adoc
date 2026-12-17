@@ -746,7 +746,8 @@ The message contains a logical representation of the table schema.
       "table": "customers",
       "change_lsn": null,
       "commit_lsn": "00000025:00000d98:00a2",
-      "event_serial_no": null
+      "event_serial_no": null,
+      "command_id": null
     },
     "ts_ms": 1588252618953,
     "databaseName": "testDB",
@@ -1240,6 +1241,11 @@ The event payload contains the full state of the new row in the `after` field, a
             "type": "int64",
             "optional": true,
             "field": "event_serial_no"
+          },
+          {
+            "type": "int32",
+            "optional": true,
+            "field": "command_id"
           }
         ],
         "optional": false,
@@ -1291,7 +1297,8 @@ The event payload contains the full state of the new row in the `after` field, a
       "table": "customers",
       "change_lsn": "00000027:00000758:0003",
       "commit_lsn": "00000027:00000758:0005",
-      "event_serial_no": "1"
+      "event_serial_no": "1",
+      "command_id": 1
     },
     "op": "c",
     "ts_ms": 1559729471739,
@@ -1412,7 +1419,8 @@ The value of a change event for an update in the sample `customers` table has th
       "table": "customers",
       "change_lsn": "00000027:00000ac0:0002",
       "commit_lsn": "00000027:00000ac0:0007",
-      "event_serial_no": "2"
+      "event_serial_no": "2",
+      "command_id": 1
     },
     "op": "u",
     "ts_ms": 1559729998706,
@@ -1452,6 +1460,12 @@ The `event_serial_no` field differentiates events that carry the same position i
 * _update_ events have the value set to `2` because the update generates two events in the CDC change table of SQL Server (link:https://docs.microsoft.com/en-us/sql/relational-databases/system-tables/cdc-capture-instance-ct-transact-sql?view=sql-server-2017[see the source documentation for details]). The first event contains the old values and the second contains contains new values. The connector uses values in the first event to create the second event. The connector drops the first event.
 * When a primary key is updated SQL Server emits two events. A _delete_ event for the removal of the record with the old primary key value and a _create_ event for the addition of the record with the new primary key.
 If both operations carry the same commit and change LSNs, their event numbers are `1` and `2`, respectively; otherwise both events have the number `1`.
++
+The connector also publishes `command_id`, which is the SQL Server `+__$command_id+` value.
+In direct query mode, a primary key update produces a _delete_ event and a _create_ event that share the commit LSN and the change LSN.
+Both events carry `event_serial_no` with the value `1`.
+Use the `command_id` value to order them. The _delete_ event has the lower value.
+The `command_id` field is set for streaming events and is `null` for snapshot events.
 
 `op`::
 Mandatory string that describes the type of operation.
@@ -1500,7 +1514,8 @@ The value in a _delete_ change event has the same `schema` portion as _create_ a
       "table": "customers",
       "change_lsn": "00000027:00000db0:0005",
       "commit_lsn": "00000027:00000db0:0007",
-      "event_serial_no": "1"
+      "event_serial_no": "1",
+      "command_id": 1
     },
     "op": "d",
     "ts_ms": 1559730450205,
@@ -1760,6 +1775,15 @@ Contains the string representation of an XML document
 |`io.debezium.time.ZonedTimestamp`
 
 A string representation of a timestamp with timezone information, where the timezone is GMT
+
+|`VECTOR(N)` +
+`VECTOR(N, float16)`
+|`ARRAY` of `FLOAT32`
+|`io.debezium.data.FloatVector`
+
+Contains a fixed-length array of the vector elements.
+SQL Server stores the elements with the `float32` (default) or the `float16` base type.
+The connector always emits the elements as 32-bit float values.
 
 |===
 
@@ -3023,31 +3047,31 @@ For more information, see xref:connector-custom-snapshot[custom snapshotter SPI]
 endif::community[]
 
 ifdef::community[]
-|[[sqlserver-property-snapshot-mode-configuration-based-snapshot-data]]<<sqlserver-property-configuration-based-snapshot-data, `+snapshot.mode.configuration.based.snapshot.data+`>>
+|[[sqlserver-property-snapshot-mode-configuration-based-snapshot-data]]<<sqlserver-property-snapshot-mode-configuration-based-snapshot-data, `+snapshot.mode.configuration.based.snapshot.data+`>>
 |false
 |If the `snapshot.mode` is set to `configuration_based`, set this property to specify whether the connector includes table data when it performs a snapshot.
 endif::community[]
 
 ifdef::community[]
-|[[sqlserver-property-snapshot-mode-configuration-based-snapshot-schema]]<<sqlserver-property-configuration-based-snapshot-schema, `+snapshot.mode.configuration.based.snapshot.schema+`>>
+|[[sqlserver-property-snapshot-mode-configuration-based-snapshot-schema]]<<sqlserver-property-snapshot-mode-configuration-based-snapshot-schema, `+snapshot.mode.configuration.based.snapshot.schema+`>>
 |false
 |If the `snapshot.mode` is set to `configuration_based`, set this property to specify whether the connector includes the table schema when it performs a snapshot.
 endif::community[]
 
 ifdef::community[]
-|[[sqlserver-property-snapshot-mode-configuration-based-start-stream]]<<sqlserver-property-configuration-based-start-stream, `+snapshot.mode.configuration.based.start.stream+`>>
+|[[sqlserver-property-snapshot-mode-configuration-based-start-stream]]<<sqlserver-property-snapshot-mode-configuration-based-start-stream, `+snapshot.mode.configuration.based.start.stream+`>>
 |false
 |If the `snapshot.mode` is set to `configuration_based`, set this property to specify whether the connector begins to stream change events after a snapshot completes.
 endif::community[]
 
 ifdef::community[]
-|[[sqlserver-property-snapshot-mode-configuration-based-snapshot-on-schema-error]]<<sqlserver-property-configuration-based-snapshot-on-schema-error, `+snapshot.mode.configuration.based.snapshot.on.schema.error+`>>
+|[[sqlserver-property-snapshot-mode-configuration-based-snapshot-on-schema-error]]<<sqlserver-property-snapshot-mode-configuration-based-snapshot-on-schema-error, `+snapshot.mode.configuration.based.snapshot.on.schema.error+`>>
 |false
 |If the `snapshot.mode` is set to `configuration_based`, set this property to specify whether the connector includes table schema in a snapshot if the schema history topic is not available.
 endif::community[]
 
 ifdef::community[]
-|[[sqlserver-property-snapshot-mode-configuration-based-snapshot-on-data-error]]<<sqlserver-property-configuration-based-snapshot-on-data-error, `+snapshot.mode.configuration.based.snapshot.on.data.error+`>>
+|[[sqlserver-property-snapshot-mode-configuration-based-snapshot-on-data-error]]<<sqlserver-property-snapshot-mode-configuration-based-snapshot-on-data-error, `+snapshot.mode.configuration.based.snapshot.on.data.error+`>>
 |false
 |If the `snapshot.mode` is set to `configuration_based`, this property specifies whether the connector attempts to snapshot table data if it does not find the last committed offset in the transaction log.
 Set the value to `true` to instruct the connector to perform a new snapshot.
@@ -3095,13 +3119,13 @@ Set one of the following options:
 `select_all`:: The connector performs a `select all` query by default, optionally adjusting the columns selected based on the column include and exclude list configurations.
 
 ifdef::community[]
-`custom`:: The connector performs a snapshot query according to the implementation specified by the xref:sqlserver-property-snapshot-snapshot-query-mode-custom-name[`snapshot.query.mode.custom.name`] property, which defines a custom implementation of the `io.debezium.spi.snapshot.SnapshotQuery` interface.
+`custom`:: The connector performs a snapshot query according to the implementation specified by the xref:sqlserver-property-snapshot-query-mode-custom-name[`snapshot.query.mode.custom.name`] property, which defines a custom implementation of the `io.debezium.spi.snapshot.SnapshotQuery` interface.
 endif::community[]
 
 This setting enables you to manage snapshot content in a more flexible manner compared to using the xref:sqlserver-property-snapshot-select-statement-overrides[`snapshot.select.statement.overrides`] property.
 
 ifdef::community[]
-|[[sqlserver-property-snapshot-snapshot-query-mode-custom-name]]<<sqlserver-property-snapshot-query-mode-custom-name, `+snapshot.query.mode.custom.name+`>>
+|[[sqlserver-property-snapshot-query-mode-custom-name]]<<sqlserver-property-snapshot-query-mode-custom-name, `+snapshot.query.mode.custom.name+`>>
 |No default
 | When xref:sqlserver-property-snapshot-query-mode[`snapshot.query.mode`] is set to `custom`, use this setting to specify the name of the custom implementation provided in the `name()` method that is defined by the 'io.debezium.spi.snapshot.SnapshotQuery' interface.
 For more information, see xref:connector-custom-snapshot[custom snapshotter SPI].
@@ -3323,6 +3347,13 @@ endif::community[]
 |[[sqlserver-property-provide-transaction-metadata]]<<sqlserver-property-provide-transaction-metadata, `+provide.transaction.metadata+`>>
 |`false`
 |When set to `true` {prodname} generates events with transaction boundaries and enriches data events envelope with transaction metadata.
+
+|[[sqlserver-property-transaction-metadata-factory]]<<sqlserver-property-transaction-metadata-factory, `+transaction.metadata.factory+`>>
+|`io.debezium.pipeline.txmetadata.DefaultTransactionMetadataFactory`
+|Determines the class that the connector uses to track transaction context and build the data structures and schemas to represent transactions.
+The class must implement `io.debezium.pipeline.txmetadata.spi.TransactionMetadataFactory`.
+A custom factory can provide its own transaction context, which the connector stores in and restores from the connector offsets, so that the context can keep additional per-transaction state across connector restarts.
+For more information, see xref:sqlserver-transaction-metadata[Transaction Metadata].
 
 |[[sqlserver-property-retriable-restart-connector-wait-ms]]<<sqlserver-property-retriable-restart-connector-wait-ms, `+retriable.restart.connector.wait.ms+`>>
 |10000 (10 seconds)

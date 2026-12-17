@@ -481,20 +481,20 @@ ifdef::community[]
 |
 |(Optional)  If using Redis to store offsets, define the hash key in redis. If the `redis.key` configuration is not supplied, and the default value is `metadata:debezium:offsets`
 
-|[[debezium-source-offset-redis-wait-enabled]]<<redis-wait-enabled, `debezium.source.offset.storage.redis.wait.enabled`>>
+|[[debezium-source-offset-redis-wait-enabled]]<<debezium-source-offset-redis-wait-enabled, `debezium.source.offset.storage.redis.wait.enabled`>>
 |`false`
 |If using Redis to store offsets, enables wait for replica. In case Redis is configured with a replica shard, this allows to verify that the data has been written to the replica.
 For more information see Redis https://redis.io/commands/wait/[WAIT] command.
 
-|[[debezium-source-offset-redis-wait-timeout-ms]]<<redis-wait-timeout-ms, `debezium.source.offset.storage.redis.wait.timeout.ms`>>
+|[[debezium-source-offset-redis-wait-timeout-ms]]<<debezium-source-offset-redis-wait-timeout-ms, `debezium.source.offset.storage.redis.wait.timeout.ms`>>
 |`1000`
 |If using Redis to store offsets, defines the timeout in milliseconds when waiting for replica. Must have a positive value.
 
-|[[debezium-source-offset-redis-wait-retry-enabled]]<<redis-wait-retry-enabled, `debezium.source.offset.storage.redis.wait.retry.enabled`>>
+|[[debezium-source-offset-redis-wait-retry-enabled]]<<debezium-source-offset-redis-wait-retry-enabled, `debezium.source.offset.storage.redis.wait.retry.enabled`>>
 |`false`
 |If using Redis to store offsets, enables retry on wait for replica failure.
 
-|[[debezium-source-offset-redis-wait-retry-delay]]<<redis-wait-retry-delay, `debezium.source.offset.storage.redis.wait.retry.delay.ms`>>
+|[[debezium-source-offset-redis-wait-retry-delay]]<<debezium-source-offset-redis-wait-retry-delay, `debezium.source.offset.storage.redis.wait.retry.delay.ms`>>
 |`1000`
 |If using Redis to store offsets, defines the delay of retry on wait for replica failure.
 
@@ -591,20 +591,20 @@ ifdef::community[]
 |
 |Socket timeout of Redis client if using `RedisSchemaHistory`. Default: 2000 (ms)
 
-|[[debezium-source-database-history-redis-wait-enabled]]<<redis-wait-enabled, `debezium.source.schema.history.internal.redis.wait.enabled`>>
+|[[debezium-source-database-history-redis-wait-enabled]]<<debezium-source-database-history-redis-wait-enabled, `debezium.source.schema.history.internal.redis.wait.enabled`>>
 |`false`
 |If using Redis to store schema history, enables wait for replica. In case Redis is configured with a replica shard, this allows to verify that the data has been written to the replica.
 For more information see Redis https://redis.io/commands/wait/[WAIT] command.
 
-|[[debezium-source-database-history-redis-wait-timeout-ms]]<<redis-wait-timeout-ms, `debezium.source.schema.history.internal.redis.wait.timeout.ms`>>
+|[[debezium-source-database-history-redis-wait-timeout-ms]]<<debezium-source-database-history-redis-wait-timeout-ms, `debezium.source.schema.history.internal.redis.wait.timeout.ms`>>
 |`1000`
 |If using Redis to store schema history, defines the timeout in milliseconds when waiting for replica. Must have a positive value.
 
-|[[debezium-source-database-history-redis-wait-retry-enabled]]<<redis-wait-retry-enabled, `debezium.source.schema.history.internal.redis.wait.retry.enabled`>>
+|[[debezium-source-database-history-redis-wait-retry-enabled]]<<debezium-source-database-history-redis-wait-retry-enabled, `debezium.source.schema.history.internal.redis.wait.retry.enabled`>>
 |`false`
 |If using Redis to store schema history, enables retry on wait for replica failure.
 
-|[[debezium-source-database-history-redis-wait-retry-delay]]<<redis-wait-retry-delay, `debezium.source.schema.history.internal.redis.wait.retry.delay.ms`>>
+|[[debezium-source-database-history-redis-wait-retry-delay]]<<debezium-source-database-history-redis-wait-retry-delay, `debezium.source.schema.history.internal.redis.wait.retry.delay.ms`>>
 |`1000`
 |If using Redis to store schema history, defines the delay of retry on wait for replica failure.
 
@@ -1259,7 +1259,7 @@ This feature can be disabled.
 |Tables without primary key sends messages with `null` key.
 This is not supported by Pub/Sub so a surrogate key must be used.
 
-|[[batch-delay-threshold-ms]]<<pubsub-null-key, `debezium.sink.pubsub.batch.delay.threshold.ms`>>
+|[[batch-delay-threshold-ms]]<<batch-delay-threshold-ms, `debezium.sink.pubsub.batch.delay.threshold.ms`>>
 |`100`
 |The maximum amount of time to wait to reach element count or request bytes threshold before publishing outstanding messages to Pub/Sub.
 
@@ -1304,7 +1304,7 @@ i.e. after this value is reached, the wait time will not increase further by the
 |`10000`
 |Controls the timeout for the initial Remote Procedure Call
 
-|[[retry-rpc-timeout-multiplier]]<<retry-initial-rpc-timeout-ms, `debezium.sink.pubsub.retry.rpc.timeout.multiplier`>>
+|[[retry-rpc-timeout-multiplier]]<<retry-rpc-timeout-multiplier, `debezium.sink.pubsub.retry.rpc.timeout.multiplier`>>
 |`2.0`
 |The previous RPC timeout is multiplied by this multipler to come up with the next RPC timeout value, until the max is reached
 
@@ -1661,11 +1661,12 @@ https://docs.microsoft.com/azure/event-hubs/event-hubs-about[Azure Event Hubs] i
 
 |[[dynamic-partition-routing]]<<dynamic-partition-routing, `debezium.sink.eventhubs.dynamicpartitionrouting`>>
 |
-| An optional setting that controls the behavior of dynamic partition routing. There are three possible values:
+| An optional setting that controls the behavior of dynamic partition routing. There are four possible values:
 
 - `default`: If the record key is not null, it is used as the batch partition key. Else, if the record's partition ID is not null, events are batched and routed to the specified partition ID. Otherwise, round-robin routing is applied. This is the default when no value is provided.
 - `key`: If the record key is not null, it is used as the batch partition key. Otherwise, round-robin routing is applied.
 - `partitionid`: If the record's partition ID is not null, events are batched and routed to the specified partition ID. Otherwise, round-robin routing is applied.
+- `keypartition`: If the record key is not null, it is used as the event's partition key, and the sink uses it to choose the partition. Events for the same partition can share a batch even if their keys differ. If the record key is null, events are routed in the same way as for `default`. Before you use this value, see <<debezium-server-azure-event-hubs-batching-by-partition, Batching events by partition>>.
 
 The `debezium.sink.eventhubs.dynamicpartitionrouting` configuration is only applied when **both** of the following options are unset:
 
@@ -1684,6 +1685,8 @@ The `debezium.sink.eventhubs.dynamicpartitionrouting` configuration is only appl
 |[[max-batch-size]]<<max-batch-size, `debezium.sink.eventhubs.maxbatchsize`>>
 |
 |Sets the maximum size for the batch of events, in bytes.
+This is a limit, not a target.
+The sink does not wait for a batch to fill before sending it.
 
 |[[hash-message-key-function]]<<hash-message-key-function, `debezium.sink.eventhubs.hashmessagekeyfunction`>>
 |No default value
@@ -1706,11 +1709,21 @@ Specify one of the following values:
 Azure Event Hubs supports multiple partition routing strategies that control how {prodname} distributes change events across partitions.
 You can specify fixed partition IDs, partition keys, or the Partition Routing transformer to match the throughput and ordering requirements in your deployment.
 
-By default, when neither of the optional <<partition-id, `debezium.sink.eventhubs.partitionid`>> or <<partition-key, `debezium.sink.eventhubs.partitionkey`>> properties are defined, the EventHubs sink will send events round-robin to all available partitions.
+By default, when neither of the optional <<partition-id, `debezium.sink.eventhubs.partitionid`>> or <<partition-key, `debezium.sink.eventhubs.partitionkey`>> properties are defined, the EventHubs sink uses the record key as the partition key, and Event Hubs chooses the partition.
+If a record has no key, the sink uses the record's partition ID.
+Only records that have neither a key nor a partition ID are sent round-robin to all available partitions.
+To change this behavior, set the <<dynamic-partition-routing, `debezium.sink.eventhubs.dynamicpartitionrouting`>> property.
+
+Partition keys can have at most 128 characters.
+If a record key is longer, the sink fails when it uses that key as the partition key.
+JSON keys that include their schema can exceed this limit even if the key has only one field.
+To shorten them, set `debezium.format.key.schemas.enable=false`, or use the <<hash-message-key-function, `debezium.sink.eventhubs.hashmessagekeyfunction`>> property.
+Either change results in different partition keys, so events for existing rows might move to other partitions.
+The `java` hash function can return the same value for different keys, so do not use it with compacted event hubs.
 
 You can enforce all messages to be sent to a single, fixed, partition by setting the <<partition-id, `debezium.sink.eventhubs.partitionid`>> property. Alternatively, you can use the <<partition-key, `debezium.sink.eventhubs.partitionkey`>> property to specify a fixed partition key that EventHubs will use to route all events to a specific partition.
 
-If you have more specific routing requirements you can use the xref:transformations/partition-routing.adoc[Partition Routing] transformer. Ensure that the number of partitions specified in the transformer's `partition.topic.num` setting is equal or less to the number of partitions available in your EventHubs namespace, so that events cannot be routed to non-existing partition IDs. As an example, to route all events to 5 partitions based on their source schema name, you can set the following in your application.properties:
+If you have more specific routing requirements you can use the xref:transformations/partition-routing.adoc[Partition Routing] transformer. Ensure that the number of partitions specified in the transformer's `partition.topic.num` setting is equal or less to the number of partitions available in your EventHubs namespace, so that events cannot be routed to non-existing partition IDs. Also set `debezium.sink.eventhubs.dynamicpartitionrouting` to `partitionid`. Otherwise, the sink ignores the partition set by the transformer for records that have a key. As an example, to route all events to 5 partitions based on their source schema name, you can set the following in your application.properties:
 
 [source]
 ----
@@ -1719,7 +1732,42 @@ debezium.transforms=PartitionRouter
 debezium.transforms.PartitionRouter.type=io.debezium.transforms.partitions.PartitionRouting
 debezium.transforms.PartitionRouter.partition.payload.fields=source.db
 debezium.transforms.PartitionRouter.partition.topic.num=5
+# Uses the partition set by the transformer, even if the record has a key.
+debezium.sink.eventhubs.dynamicpartitionrouting=partitionid
 ----
+
+When you send events to a specific partition, by using either a partition ID or a partition key, sending fails if that partition is unavailable.
+Events that have neither can be sent to the remaining partitions instead.
+For more information, see https://learn.microsoft.com/azure/event-hubs/event-hubs-availability-and-consistency[Availability and consistency in Event Hubs].
+
+[id="debezium-server-azure-event-hubs-batching-by-partition"]
+===== Batching events by partition
+
+With `default` and `key` routing, each batch contains events for only one record key.
+Each time the sink processes a group of records from the connector, it sends at least one batch for each different key, one batch at a time.
+If most records have different keys, batches are small and throughput is low.
+Increasing <<max-batch-size, `debezium.sink.eventhubs.maxbatchsize`>> does not help, because events with different keys cannot share a batch.
+
+To batch events by partition instead, set <<dynamic-partition-routing, `debezium.sink.eventhubs.dynamicpartitionrouting`>> to `keypartition`.
+Each event keeps its own partition key.
+If no batch reaches the size limit, the sink sends at most one batch for each partition, plus one for any records that have neither a key nor a partition ID.
+Small groups of records can still result in small batches, and frequently used keys can still overload a partition.
+
+[IMPORTANT]
+====
+With `keypartition`, the sink chooses partitions by using the same hash as the Azure SDK, but Event Hubs might place the same keys on different partitions.
+If you switch to or from `keypartition`, existing keys might move to other partitions, so events for the same key might be processed out of order.
+Do not switch an existing stream if you need to preserve the order of events for each key.
+
+Do not use `keypartition` with compacted event hubs.
+Batches that contain different keys have not been tested with https://learn.microsoft.com/azure/event-hubs/log-compaction[log compaction].
+Also, if a key moves, its old value might remain on the previous partition.
+====
+
+Adding partitions to an event hub can also move existing keys and affect their order, whether Event Hubs or the sink chooses the partition.
+With `keypartition`, the sink checks the partitions each time it processes a group of records, and logs a warning if their number or order changes.
+Event Hubs and the sink might not start using new partitions at the same time.
+For more information, see https://learn.microsoft.com/azure/event-hubs/dynamically-add-partitions[Dynamically add partitions to an event hub].
 
 [id="debezium-server-azure-event-hubs-injection-points"]
 ===== Injection points
@@ -2152,11 +2200,11 @@ When the alternative implementations are not available then the default ones are
 |CDI classifier
 |Description
 
-|[[jetstream_connection]]<<streaming_connection, `io.nats.client.JetStream`>>
+|[[jetstream_connection]]<<jetstream_connection, `io.nats.client.JetStream`>>
 |`@CustomConsumerBuilder`
 |Custom configured instance of a `JetStream` used to publish messages to target subjects.
 
-|[[jetstream-ext-stream-name-mapper]]<<nats-streaming-ext-stream-name-mapper, `io.debezium.server.StreamNameMapper`>>
+|[[jetstream-ext-stream-name-mapper]]<<jetstream-ext-stream-name-mapper, `io.debezium.server.StreamNameMapper`>>
 |
 |Custom implementation maps the planned destination (topic) name into a physical NATS JetStream subject name.
 By default the same name is used.
@@ -2598,18 +2646,35 @@ Debezium Server is enhanced to support publishing captured change events to nati
 |
 |Must be set to `rabbitmqstream`.
 
-|[[rabbitmqstream-host]]<<rabbitmqstream-host, `debezium.sink.rabbitmqstream.connection.host`>>
-| localhost
-|Host of RabbitMQ server.
+|[[rabbitmqstream-host]]<<rabbitmqstream-host, `debezium.sink.rabbitmqstream.host`>>
+|`localhost`
+|Host of the RabbitMQ Stream broker.
 
-|[[rabbitmqstream-port]]<<rabbitmqstream-port, `debezium.sink.rabbitmqstream.connection.port`>>
-| 5552
-|Port of RabbitMQ Stream Protocol.
+|[[rabbitmqstream-port]]<<rabbitmqstream-port, `debezium.sink.rabbitmqstream.port`>>
+|`5552`
+|Port of the RabbitMQ Stream protocol.
 
-|[[rabbitmqstream-connection]]<<rabbitmqstream-connection, `debezium.sink.rabbitmqstream.connection.*`>>
+|[[rabbitmqstream-username]]<<rabbitmqstream-username, `debezium.sink.rabbitmqstream.username`>>
+|`guest`
+|User name for the connection to the RabbitMQ Stream broker.
+
+|[[rabbitmqstream-password]]<<rabbitmqstream-password, `debezium.sink.rabbitmqstream.password`>>
+|`guest`
+|Password for the connection to the RabbitMQ Stream broker.
+
+|[[rabbitmqstream-virtual-host]]<<rabbitmqstream-virtual-host, `debezium.sink.rabbitmqstream.virtualHost`>>
+|`/`
+|Virtual host for the connection to the RabbitMQ Stream broker.
+
+|[[rabbitmqstream-connection-host]]<<rabbitmqstream-connection-host, `debezium.sink.rabbitmqstream.connection.host`>>
 |
-|The RabbitMQ module supports pass-through configuration.
-The connection https://github.com/rabbitmq/rabbitmq-java-client/blob/main/src/main/java/com/rabbitmq/client/ConnectionFactoryConfigurator.java[configuration properties] are passed to the RabbitMQ client with the prefix removed.
+|Deprecated host of the RabbitMQ Stream broker.
+Use `host` instead.
+
+|[[rabbitmqstream-connection-port]]<<rabbitmqstream-connection-port, `debezium.sink.rabbitmqstream.connection.port`>>
+|
+|Deprecated port of the RabbitMQ Stream protocol.
+Use `port` instead.
 
 |[[rabbitmqstream-tls-enable]]<<rabbitmqstream-tls-enable, `debezium.sink.rabbitmqstream.tls.enable`>>
 |`false`
@@ -2659,9 +2724,126 @@ Only relevant when `tls.trustStore.type` is `PKCS12` or `JKS`.
 |Verifies that the broker's certificate matches the host being connected to.
 Defaults to `false` to preserve behavior for existing deployments that enabled TLS before this property was introduced.
 
-|[[rabbitmqstream-ack-timeout]]<<rabbitmqstream-ack-timeout, `debezium.sink.rabbitmqstream.ackTimeout`>>
-| 30000
-| Defines the maximum time in milliseconds to wait a confirm from the broker after publishing a message.
+|[[rabbitmqstream-rpc-timeout]]<<rabbitmqstream-rpc-timeout, `debezium.sink.rabbitmqstream.rpcTimeout`>>
+|`10`
+|Timeout in seconds for a remote procedure call to the broker.
+
+|[[rabbitmqstream-requested-heartbeat]]<<rabbitmqstream-requested-heartbeat, `debezium.sink.rabbitmqstream.requestedHeartbeat`>>
+|`60`
+|Requested heartbeat interval in seconds.
+
+|[[rabbitmqstream-requested-max-frame-size]]<<rabbitmqstream-requested-max-frame-size, `debezium.sink.rabbitmqstream.requestedMaxFrameSize`>>
+|`0`
+|Requested maximum frame size in bytes.
+A value of `0` lets the client use the broker default.
+
+|[[rabbitmqstream-max-producers-by-connection]]<<rabbitmqstream-max-producers-by-connection, `debezium.sink.rabbitmqstream.maxProducersByConnection`>>
+|`256`
+|Maximum number of producers for each connection.
+
+|[[rabbitmqstream-max-tracking-consumers-by-connection]]<<rabbitmqstream-max-tracking-consumers-by-connection, `debezium.sink.rabbitmqstream.maxTrackingConsumersByConnection`>>
+|`50`
+|Maximum number of tracking consumers for each connection.
+
+|[[rabbitmqstream-max-consumers-by-connection]]<<rabbitmqstream-max-consumers-by-connection, `debezium.sink.rabbitmqstream.maxConsumersByConnection`>>
+|`256`
+|Maximum number of consumers for each connection.
+
+|[[rabbitmqstream-id]]<<rabbitmqstream-id, `debezium.sink.rabbitmqstream.id`>>
+|`rabbitmq-stream`
+|Client identifier for the connection to the broker.
+
+|[[rabbitmqstream-lazy-initialization]]<<rabbitmqstream-lazy-initialization, `debezium.sink.rabbitmqstream.lazyInitialization`>>
+|`false`
+|Defers the connection to the broker until the first use.
+
+|[[rabbitmqstream-force-leader-for-producers]]<<rabbitmqstream-force-leader-for-producers, `debezium.sink.rabbitmqstream.forceLeaderForProducers`>>
+|`false`
+|Forces producers to connect to the stream leader node.
+Set this property to `true` when a load balancer is in front of the cluster.
+
+|[[rabbitmqstream-locator-connection-count]]<<rabbitmqstream-locator-connection-count, `debezium.sink.rabbitmqstream.locatorConnectionCount`>>
+|`1`
+|Number of locator connections to use.
+A locator connection gets metadata about streams and nodes.
+
+|[[rabbitmqstream-client-property]]<<rabbitmqstream-client-property, `debezium.sink.rabbitmqstream.clientProperty.*`>>
+|
+|Custom client properties for the connection to the broker.
+The broker shows these properties, for example in the management interface.
+The client sends each property with the prefix removed, so `clientProperty.connection_name=debezium` sends the property `connection_name` with the value `debezium`.
+
+|[[rabbitmqstream-stream]]<<rabbitmqstream-stream, `debezium.sink.rabbitmqstream.stream`>>
+|
+|Name of the target stream.
+If you do not set this property, the sink maps the event destination to the stream name.
+
+|[[rabbitmqstream-stream-max-age]]<<rabbitmqstream-stream-max-age, `debezium.sink.rabbitmqstream.stream.maxAge`>>
+|
+|Maximum age of the messages in a stream, as an ISO-8601 duration, for example `PT6H` for six hours.
+The sink applies this property when it creates a stream.
+
+|[[rabbitmqstream-stream-max-length]]<<rabbitmqstream-stream-max-length, `debezium.sink.rabbitmqstream.stream.maxLength`>>
+|
+|Maximum size of a stream in bytes, for example `1GB`.
+The sink applies this property when it creates a stream.
+
+|[[rabbitmqstream-stream-max-segment-size]]<<rabbitmqstream-stream-max-segment-size, `debezium.sink.rabbitmqstream.stream.maxSegmentSize`>>
+|
+|Maximum size of a stream segment in bytes, for example `500MB`.
+The sink applies this property when it creates a stream.
+
+|[[rabbitmqstream-super-stream-enable]]<<rabbitmqstream-super-stream-enable, `debezium.sink.rabbitmqstream.superStream.enable`>>
+|`false`
+|Enables super stream support.
+A super stream is a logical stream that the broker partitions into several streams.
+
+|[[rabbitmqstream-super-stream-partitions]]<<rabbitmqstream-super-stream-partitions, `debezium.sink.rabbitmqstream.superStream.partitions`>>
+|`3`
+|Number of partitions for a super stream.
+
+|[[rabbitmqstream-super-stream-binding-keys]]<<rabbitmqstream-super-stream-binding-keys, `debezium.sink.rabbitmqstream.superStream.bindingKeys`>>
+|
+|Comma-separated list of binding keys for a super stream.
+
+|[[rabbitmqstream-producer-name]]<<rabbitmqstream-producer-name, `debezium.sink.rabbitmqstream.producer.name`>>
+|
+|Name of the producer.
+A named producer gets message deduplication from the broker.
+
+|[[rabbitmqstream-producer-filter-value]]<<rabbitmqstream-producer-filter-value, `debezium.sink.rabbitmqstream.producer.filterValue`>>
+|
+|Name of the message application property that the producer uses as the filter value.
+
+|[[rabbitmqstream-producer-batch-size]]<<rabbitmqstream-producer-batch-size, `debezium.sink.rabbitmqstream.producer.batchSize`>>
+|`100`
+|Number of messages in a producer batch.
+
+|[[rabbitmqstream-producer-sub-entry-size]]<<rabbitmqstream-producer-sub-entry-size, `debezium.sink.rabbitmqstream.producer.subEntrySize`>>
+|`1`
+|Number of messages in a sub-entry.
+A sub-entry groups several messages into one slot of a batch.
+
+|[[rabbitmqstream-producer-max-unconfirmed-messages]]<<rabbitmqstream-producer-max-unconfirmed-messages, `debezium.sink.rabbitmqstream.producer.maxUnconfirmedMessages`>>
+|`10000`
+|Maximum number of unconfirmed messages for a producer.
+
+|[[rabbitmqstream-producer-batch-publishing-delay]]<<rabbitmqstream-producer-batch-publishing-delay, `debezium.sink.rabbitmqstream.producer.batchPublishingDelay`>>
+|`100`
+|Delay in milliseconds before the producer sends a batch.
+
+|[[rabbitmqstream-producer-confirm-timeout]]<<rabbitmqstream-producer-confirm-timeout, `debezium.sink.rabbitmqstream.producer.confirmTimeout`>>
+|`30`
+|Timeout in seconds for a message confirmation from the broker.
+
+|[[rabbitmqstream-producer-enqueue-timeout]]<<rabbitmqstream-producer-enqueue-timeout, `debezium.sink.rabbitmqstream.producer.enqueueTimeout`>>
+|`10`
+|Timeout in seconds to add a message to the producer queue when the number of unconfirmed messages is at the maximum.
+
+|[[rabbitmqstream-batch-confirm-timeout]]<<rabbitmqstream-batch-confirm-timeout, `debezium.sink.rabbitmqstream.batchConfirmTimeout`>>
+|`30`
+|Timeout in seconds to wait for the confirmation of a full batch of events.
+
 |[[rabbitmqstream-null-value]]<<rabbitmqstream-null-value, `debezium.sink.rabbitmqstream.null.value`>>
 |`default`
 |RabbitMQ does not support the notion of null payloads, as is the case with tombstone events.
@@ -3162,21 +3344,22 @@ The sink uses one of the following routes to deliver event records, as specified
 
 `zerobus`:: (recommended) Uses the Databricks Zerobus Java SDK over gRPC.
 `zerobus-rest`:: Uses the Zerobus REST API.
-This method accepts only one HTTP request per record.
+The sink sends one HTTP request per record.
 Select this option for environments that lack a persistent connection.
 
 `kafka`:: Reuses the built-in Kafka sink against the Zerobus Kafka-compatible endpoint.
 For more information, see <<zerobus-kafka-route, Kafka route>>.
 
-Because Zerobus accepts only JSON objects that match the target table schema, configure {prodname} to emit flat JSON by applying the {link-prefix}:{link-event-flattening}#new-record-state-extraction[`ExtractNewRecordState` SMT] with `schemas.enable=false`.
+Zerobus accepts only records that match the target table schema.
+On the `zerobus-rest` and `kafka` routes, and with the default `typed` <<zerobus-payload-mode, payload mode>> of the `zerobus` route, configure {prodname} to emit flat JSON by applying the {link-prefix}:{link-event-flattening}#new-record-state-extraction[`ExtractNewRecordState` SMT] with `schemas.enable=false`.
+With the `envelope` payload mode, the sink writes the whole change event instead, as described in <<zerobus-envelope-row-contract, Envelope row contract>>.
 Delivery uses an at-least-once guarantee.
 As a result, the sink might deliver the same record more than once.
-Configure downstream consumers to deduplicate records, for example, by using the source LSN that the record carries.
+Configure downstream consumers to deduplicate records, for example, by using the `idempotency_key` of an envelope row, or the source position that the record carries.
 To enable the service to write data to the target table, the following requirements apply:
 
-* The target table must be a Unity Catalog-managed Delta table.
-* The table must be in the same Databricks region as the workspace.
-* Change Data Feed and column mapping must be disabled.
+* The target table must be a Unity Catalog-managed Delta table or a streaming table.
+* The workspace and the target table must be in a region where Zerobus Ingest is available.
 * The service principal must have the following permissions:
 ** `USE CATALOG`
 ** `USE SCHEMA`
@@ -3200,7 +3383,7 @@ The following table describes the properties that control how Zerobus Ingest beh
 
 |[[zerobus-endpoint]]<<zerobus-endpoint, `debezium.sink.zerobus.endpoint`>>
 |No default value.
-|The Zerobus gRPC endpoint, for example `<workspace-id>.zerobus.<region>.cloud.databricks.com` (AWS) or `<workspace-id>.zerobus.<region>.azuredatabricks.net` (Azure).
+|The Zerobus gRPC endpoint, for example `<workspace-id>.zerobus.<region>.cloud.databricks.com` (AWS), `<workspace-id>.zerobus.<region>.azuredatabricks.net` (Azure), or `<workspace-id>.zerobus.<region>.gcp.databricks.com` (Google Cloud).
 
 |[[zerobus-workspace-url]]<<zerobus-workspace-url, `debezium.sink.zerobus.workspace.url`>>
 |No default value.

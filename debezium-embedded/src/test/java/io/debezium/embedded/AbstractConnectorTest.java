@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -69,6 +70,7 @@ import io.debezium.data.VerifyRecord;
 import io.debezium.embedded.util.MetricsHelper;
 import io.debezium.engine.DebeziumEngine;
 import io.debezium.function.BooleanConsumer;
+import io.debezium.jdbc.JdbcConnection;
 import io.debezium.pipeline.txmetadata.TransactionStatus;
 import io.debezium.pipeline.txmetadata.TransactionStructMaker;
 import io.debezium.relational.history.HistoryRecord;
@@ -95,7 +97,7 @@ import io.debezium.util.Testing;
  */
 public abstract class AbstractConnectorTest implements Testing {
 
-    protected static final Path OFFSET_STORE_PATH = Testing.Files.createTestingPath("file-connector-offsets.txt").toAbsolutePath();
+    protected Path OFFSET_STORE_PATH = Testing.Files.createTestingPath("file-connector-offsets.txt").toAbsolutePath();
     private static final String TEST_PROPERTY_PREFIX = "debezium.test.";
 
     private ExecutorService executor;
@@ -215,7 +217,7 @@ public abstract class AbstractConnectorTest implements Testing {
 
     @BeforeEach
     public final void initializeConnectorTestFramework() {
-        LoggingContext.forConnector(getClass().getSimpleName(), "", "test");
+        LoggingContext.forConnector(getClass().getSimpleName(), getTestDatabaseName(), "test");
         keyJsonConverter = new JsonConverter();
         valueJsonConverter = new JsonConverter();
         keyJsonDeserializer = new JsonDeserializer();
@@ -230,6 +232,7 @@ public abstract class AbstractConnectorTest implements Testing {
         resetBeforeEachTest();
         lastEngineFailure.set(null);
         consumedLines = new ArrayBlockingQueue<>(getMaximumEnqueuedRecordCount());
+        OFFSET_STORE_PATH = getOffsetStorePath();
         Testing.Files.delete(OFFSET_STORE_PATH);
         OFFSET_STORE_PATH.getParent().toFile().mkdirs();
     }
@@ -606,7 +609,7 @@ public abstract class AbstractConnectorTest implements Testing {
         assertThat(executor).isNull();
         executor = Executors.newFixedThreadPool(1);
         executor.execute(() -> {
-            LoggingContext.forConnector(getClass().getSimpleName(), "", "engine");
+            LoggingContext.forConnector(getClass().getSimpleName(), getTestDatabaseName(), "engine");
             engine.run();
         });
         startStreamingConnectedWatcher();
@@ -1581,6 +1584,37 @@ public abstract class AbstractConnectorTest implements Testing {
                 .until(() -> isStreamingRunning(connector, server, contextName, task));
     }
 
+    /**
+     * Blocks until the CDC session is actually capturing changes.
+     * <p>
+     * {@code waitForStreamingRunning} only tells that the change event source coordinator has flipped the streaming
+     * metrics to 'connected', which may happens before the streaming change event source has activated its CDC session.
+     * Changes written to the logical log before the session captures those tables are never delivered, so inserting
+     * right after {@code waitForStreamingRunning} may silently lose them.
+     * <p>
+     * Writing marker rows until one of them is streamed back is the only reliable way for a test to tell that the session
+     * has become active.
+     */
+    public void waitForCaptureToBeActive(JdbcConnection connection, String tableName) throws SQLException {
+        final int waitRounds = 10;
+        boolean capturing = false;
+        for (int i = 0; i < waitRounds; i++) {
+            connection.execute(String.format("INSERT INTO %s VALUES('marker')", tableName));
+            capturing = waitForAvailableRecords(waitTimeForRecords(), TimeUnit.SECONDS);
+            if (capturing) {
+                break;
+            }
+        }
+        assertThat(capturing).as("CDC capture did not become active").isTrue();
+
+        // Drain the markers, including any still in flight, so they cannot be taken for the changes under test.
+        do {
+            consumeAvailableRecords(record -> {
+            });
+        } while (waitForAvailableRecords(waitTimeForRecords(), TimeUnit.SECONDS));
+        assertNoRecordsToConsume();
+    }
+
     public static void waitForStreamingWithCustomMetricsToStart(String connector, String server, Map<String, String> props) {
         Awaitility.await()
                 .alias("Streaming was not started on time")
@@ -1643,4 +1677,13 @@ public abstract class AbstractConnectorTest implements Testing {
     protected static String getStreamingNamespace() {
         return MetricsHelper.getStreamingNamespace();
     }
+
+    public String getTestDatabaseName() {
+        return "";
+    }
+
+    protected Path getOffsetStorePath() {
+        return Testing.Files.createTestingPath("file-connector-offsets.txt").toAbsolutePath();
+    }
+
 }

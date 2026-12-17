@@ -18,6 +18,7 @@ Ahmed Bayraktar
 Ahmed Eljami
 Ahmed Rachid Hazourli
 Aidas
+Aindriu Lavelle
 Aindriú Lavelle
 Akshansh Jain
 Akshat Sapra
@@ -75,7 +76,9 @@ Animesh Kumar
 Anisha Mohanty
 Ankur Gupta
 Anny Dang
+Anshu Aman
 Ant Kutschera
+Anton Arkhipov
 Anton Kondratev
 Anton Martynov
 Anton Repin
@@ -204,6 +207,7 @@ Cyril Scetbon
 César Martínez
 Daan Gerits
 Daan Roosen
+Dan Grabski
 Dana Stott
 Daniel Eriksson
 Daniel Petisme
@@ -354,6 +358,7 @@ Hesjona Hilaj
 Hidetomi Umaki
 Himanshu Mishra
 Hoa Le
+Hong Jiang
 Hong Xia
 Horia Chiorean
 Hossein Torabi
@@ -361,6 +366,7 @@ Hubert Dulay
 Hurdad Ashouri
 Hussain Ansari
 Hyunjin Oh
+iabramov
 Ian Axelrod
 Ian Muge
 ibnubay
@@ -386,6 +392,7 @@ Jackey Zhang
 Jacob Barrieault
 Jacob Falzon
 Jacob Gminder
+Jaesung Ryu
 Jaeyeon Park
 Jakub Cechacek
 Jakub Małek
@@ -405,6 +412,7 @@ Jaromir Hamala
 Jason Schweier
 Jason Speck
 Javier Holguera
+Jayaram H R
 Jean Vintache
 Jeongkyun An
 Jeremy Finzel
@@ -556,6 +564,7 @@ Martin Sillence
 Martin Tosney
 Martin Vlk
 Martin Walsh
+Martin Zürn
 Martín Pérez
 Masazumi Kobayashi
 Massimo Fortunat
@@ -563,6 +572,7 @@ Matan Cohen
 Matei Alexandru Gatin
 Mateusz Michalik
 Mateusz Tworek
+Matheus Flausino
 Mathieu Rozieres
 Mathijs van den Worm
 Matt Bayley
@@ -597,6 +607,7 @@ Mincong Huang
 Ming Luo
 Minh Son Nguyen
 Minjae Lee
+MJY
 Mohamed El Shaer
 Mohamed Elkholy
 Mohamed Pudukulathan
@@ -749,6 +760,7 @@ Sage Pierce
 Sagnik Ghosh
 Sahan Dilshan
 Sahap Asci
+Sahil Sha
 Sairam Polavarapu
 samson30
 Sangeet Mishra
@@ -872,6 +884,7 @@ Vadzim Ramanenka
 Vaibhav Kushwaha
 Vaibhav Srivastava
 Val Trubachev
+Varun Thakur
 Vasily Ulianko
 Vatsalya Goel
 Vedit Firat Arig
@@ -879,6 +892,7 @@ Vibha Marpalle
 Victar Malinouski
 Victor Castaño
 Victor Xiang
+Ville Tähkävuori
 Vincentius Adrian
 Vincenzo Santonastaso
 Vineeth Yelagandula

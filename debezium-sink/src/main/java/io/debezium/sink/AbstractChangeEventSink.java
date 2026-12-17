@@ -5,6 +5,10 @@
  */
 package io.debezium.sink;
 
+import static io.debezium.openlineage.dataset.DatasetMetadata.STREAM_DATASET_TYPE;
+import static io.debezium.openlineage.dataset.DatasetMetadata.DataStore.KAFKA;
+import static io.debezium.openlineage.dataset.DatasetMetadata.DatasetKind.INPUT;
+
 import java.util.Collection;
 import java.util.List;
 
@@ -12,10 +16,16 @@ import org.apache.kafka.connect.sink.SinkRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.debezium.DebeziumException;
 import io.debezium.bindings.kafka.KafkaDebeziumSinkRecord;
+import io.debezium.connector.common.DebeziumTaskState;
 import io.debezium.dlq.ErrorReporter;
 import io.debezium.dlq.ErrorReporters;
 import io.debezium.metadata.CollectionId;
+import io.debezium.openlineage.ConnectorContext;
+import io.debezium.openlineage.DebeziumOpenLineageEmitter;
+import io.debezium.openlineage.dataset.DatasetDataExtractor;
+import io.debezium.openlineage.dataset.DatasetMetadata;
 import io.debezium.sink.batch.Batch;
 import io.debezium.sink.batch.BatchRecord;
 import io.debezium.sink.batch.Buffer;
@@ -35,21 +45,21 @@ public abstract class AbstractChangeEventSink implements ChangeEventSink {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AbstractChangeEventSink.class);
     private static final String DETECT_SCHEMA_CHANGE_RECORD_MSG = "Schema change records are not supported by Debezium sink connectors. Please adjust `topics` or `topics.regex` to exclude schema change topic.";
+    private static final DatasetDataExtractor DATA_EXTRACTOR = new DatasetDataExtractor();
 
     protected final SinkConnectorConfig config;
     private final ErrorReporter errorReporter;
+    private final ConnectorContext connectorContext;
     private final Buffer buffer;
     private int batchCount;
     private int totalRecordsWritten;
     private int totalRecordsReported;
+    private RuntimeException writeFailure;
 
-    protected AbstractChangeEventSink(SinkConnectorConfig config) {
-        this(config, ErrorReporters.nop());
-    }
-
-    protected AbstractChangeEventSink(SinkConnectorConfig config, ErrorReporter errorReporter) {
+    protected AbstractChangeEventSink(SinkConnectorConfig config, ErrorReporter errorReporter, ConnectorContext connectorContext) {
         this.config = config;
         this.errorReporter = errorReporter != null ? errorReporter : ErrorReporters.nop();
+        this.connectorContext = connectorContext;
         boolean keyed = !SinkConnectorConfig.PrimaryKeyMode.NONE.equals(config.getPrimaryKeyMode());
         if (SinkConnectorConfig.BufferMode.PASSTHROUGH.equals(config.getBufferMode())) {
             buffer = new PassthroughBuffer(config, keyed);
@@ -72,14 +82,26 @@ public abstract class AbstractChangeEventSink implements ChangeEventSink {
     }
 
     @Override
+    public void execute(final Collection<SinkRecord> records) {
+        for (Batch batch : put(records)) {
+            writeBatch(batch);
+        }
+    }
+
+    @Override
     public List<Batch> put(Collection<SinkRecord> records) {
+        failOnPreviousWriteFailure();
         for (SinkRecord kafkaSinkRecord : records) {
             LOGGER.trace("Processing {}", kafkaSinkRecord);
+
+            DebeziumOpenLineageEmitter.emit(connectorContext(), DebeziumTaskState.RUNNING,
+                    List.of(new DatasetMetadata(kafkaSinkRecord.topic(), INPUT, STREAM_DATASET_TYPE, KAFKA, DATA_EXTRACTOR.extract(kafkaSinkRecord))));
 
             DebeziumSinkRecord record = createSinkRecord(kafkaSinkRecord);
 
             if (record.isSchemaChange()) {
                 LOGGER.error(DETECT_SCHEMA_CHANGE_RECORD_MSG);
+                recordFiltered(record);
                 continue;
             }
 
@@ -87,12 +109,14 @@ public abstract class AbstractChangeEventSink implements ChangeEventSink {
             if (null == collectionId) {
                 LOGGER.warn("Ignored to write record from topic '{}' partition '{}' offset '{}'. No resolvable table name.",
                         record.topicName(), record.partition(), record.offset());
+                recordFiltered(record);
                 continue;
             }
 
             if (record.isTruncate()) {
                 if (!config.isTruncateEnabled()) {
                     LOGGER.debug("Truncates are not enabled, skipping truncate for topic '{}'", record.topicName());
+                    recordFiltered(record);
                     continue;
                 }
 
@@ -103,6 +127,7 @@ public abstract class AbstractChangeEventSink implements ChangeEventSink {
             if (record.isDelete()) {
                 if (!config.isDeleteEnabled()) {
                     LOGGER.debug("Deletes are not enabled, skipping delete for topic '{}'", record.topicName());
+                    recordFiltered(record);
                     continue;
                 }
             }
@@ -112,6 +137,7 @@ public abstract class AbstractChangeEventSink implements ChangeEventSink {
                     case RECORD_VALUE:
                     case RECORD_HEADER: {
                         LOGGER.debug("Tombstone skipped because primary.key.mode is {}.", config.getPrimaryKeyMode());
+                        recordFiltered(record);
                         continue;
                     }
                 }
@@ -130,9 +156,21 @@ public abstract class AbstractChangeEventSink implements ChangeEventSink {
         return List.of();
     }
 
-    protected void forceFlush() {
+    public void forceFlush() {
+        failOnPreviousWriteFailure();
         for (Batch batch : forcePoll()) {
             writeBatch(batch);
+        }
+    }
+
+    /**
+     * Once a write failed, records of the failed batch and records buffered together with them were
+     * not written. Fails every further put or flush, so that neither newer records are written nor a
+     * flush reports success, which would allow committing offsets of records that were never written.
+     */
+    private void failOnPreviousWriteFailure() {
+        if (writeFailure != null) {
+            throw new DebeziumException("A previous write failed, no further records are written", writeFailure);
         }
     }
 
@@ -149,16 +187,23 @@ public abstract class AbstractChangeEventSink implements ChangeEventSink {
     }
 
     protected void writeBatch(Batch batch) {
-        batchCount++;
-        totalRecordsWritten += batch.size();
         try {
             doWriteBatch(batch);
+            ++batchCount;
+            totalRecordsWritten += batch.size();
         }
         catch (RuntimeException e) {
             if (!ErrorReporters.isEnabled(errorReporter) || isRetriableWriteException(e)) {
+                writeFailure = e;
                 throw e;
             }
-            reportFailedRecords(batch, e);
+            try {
+                reportFailedRecords(batch, e);
+            }
+            catch (RuntimeException reportFailure) {
+                writeFailure = reportFailure;
+                throw reportFailure;
+            }
         }
     }
 
@@ -177,6 +222,8 @@ public abstract class AbstractChangeEventSink implements ChangeEventSink {
         for (BatchRecord batchRecord : batch) {
             try {
                 doWriteBatch(new Batch(List.of(batchRecord)));
+                ++totalRecordsWritten;
+                ++batchCount;
             }
             catch (RuntimeException e) {
                 if (isRetriableWriteException(e)) {
@@ -191,10 +238,13 @@ public abstract class AbstractChangeEventSink implements ChangeEventSink {
         DebeziumSinkRecord record = batchRecord.record();
         LOGGER.warn("Reporting failed record from topic '{}' partition '{}' offset '{}' to the errant record reporter",
                 record.topicName(), record.partition(), record.offset(), cause);
-        totalRecordsWritten--;
-        totalRecordsReported++;
+        ++totalRecordsReported;
         errorReporter.report(record, cause);
         recordReported(record, cause);
+    }
+
+    protected ConnectorContext connectorContext() {
+        return connectorContext;
     }
 
     /**
@@ -202,6 +252,15 @@ public abstract class AbstractChangeEventSink implements ChangeEventSink {
      * override this method, for example, to update connector metrics.
      */
     protected void recordReported(DebeziumSinkRecord record, RuntimeException cause) {
+    }
+
+    /**
+     * Invoked when a record is skipped and not written to the target system, for example because it
+     * is a schema change record, no collection could be resolved for it, or the configuration does
+     * not allow writing it (disabled truncates or deletes, or tombstones for a value-based primary
+     * key mode); subclasses may override this method, for example, to update connector metrics.
+     */
+    protected void recordFiltered(DebeziumSinkRecord record) {
     }
 
     /**

@@ -1013,6 +1013,9 @@ public class JdbcConnection implements AutoCloseable {
             }, MDC.getCopyOfContextMap(), Duration.ofSeconds(WAIT_FOR_CLOSE_SECONDS), JdbcConnection.class.getSimpleName(), "jdbc-connection-close");
         }
         catch (TimeoutException | InterruptedException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             LOGGER.warn("Failed to close database connection by calling close(), attempting abort()");
             conn.abort(Runnable::run);
         }
@@ -1147,10 +1150,15 @@ public class JdbcConnection implements AutoCloseable {
     }
 
     /**
-     * Retrieves all {@code TableId}s in a given database catalog, mainly used to determine then the captured table.
+     * Retrieves all {@code TableId}s in a given database catalog, mainly used to determine the captured tables.
+     * <p>
+     * A non-blank {@code catalogName} restricts the result to that catalog. The handling of a {@code null}
+     * or blank catalog is implementation-specific; for example, the binlog implementation returns tables
+     * from every readable database in that case. Callers that require all catalogs should use the
+     * connector-specific overload where one exists.
      *
-     * @param catalogName the catalog/database name
-     * @return set of all table ids for existing table objects
+     * @param catalogName the catalog/database name; may be null or blank
+     * @return set of all table ids for existing table objects; never null, possibly empty
      * @throws SQLException if a database exception occurred
      */
     public Set<TableId> getAllTableIds(String catalogName) throws SQLException {

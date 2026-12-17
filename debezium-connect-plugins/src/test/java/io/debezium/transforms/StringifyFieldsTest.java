@@ -24,6 +24,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import io.debezium.data.Json;
+import io.debezium.doc.FixFor;
 
 /**
  * Unit tests for the {@link StringifyFields} transformation, which serializes selected struct or
@@ -249,6 +250,63 @@ class StringifyFieldsTest {
         // The schema is still retyped to an optional STRING, and the value stays null.
         assertThat(out.valueSchema().field("props").schema().type()).isEqualTo(Schema.Type.STRING);
         assertThat(((Struct) out.value()).get("props")).isNull();
+    }
+
+    @Test
+    @FixFor("debezium/dbz#3229")
+    void keepsNullValuesOfFieldsWithADefault() {
+        smt.configure(Map.of(StringifyFields.FIELDS_CONFIG, "doc,props"));
+        final Schema props = SchemaBuilder.struct().name("props").field("a", Schema.INT32_SCHEMA).build();
+        final Schema schema = SchemaBuilder.struct().name("Value")
+                .field("id", Schema.INT32_SCHEMA)
+                .field("status", SchemaBuilder.string().optional().defaultValue("active").build())
+                .field("score", SchemaBuilder.int32().optional().defaultValue(10).build())
+                .field("doc", Json.builder().optional().defaultValue("{}").build())
+                .field("props", props)
+                .build();
+        final Struct value = new Struct(schema).put("id", 1).put("props", new Struct(props).put("a", 5));
+
+        final Struct out = (Struct) smt.apply(recordWith(schema, value)).value();
+
+        // Null values are kept rather than replaced by the schema default, for untargeted and targeted fields.
+        assertThat(out.getWithoutDefault("status")).isNull();
+        assertThat(out.getWithoutDefault("score")).isNull();
+        assertThat(out.getWithoutDefault("doc")).isNull();
+        assertThat((String) out.get("props")).isEqualTo("{\"a\":5}");
+    }
+
+    @Test
+    @FixFor("debezium/dbz#3229")
+    void keepsNullValuesOfNestedFieldsWithADefault() {
+        smt.configure(Map.of(StringifyFields.FIELDS_CONFIG, "after.payload"));
+        final Schema payload = SchemaBuilder.struct().name("payload").field("a", Schema.INT32_SCHEMA).build();
+        final Schema after = SchemaBuilder.struct().name("after")
+                .field("payload", payload)
+                .field("tag", SchemaBuilder.string().optional().defaultValue("none").build())
+                .build();
+        final Schema schema = SchemaBuilder.struct().name("Envelope").field("after", after).build();
+        final Struct value = new Struct(schema).put("after", new Struct(after).put("payload", new Struct(payload).put("a", 5)));
+
+        final Struct outAfter = (Struct) ((Struct) smt.apply(recordWith(schema, value)).value()).get("after");
+
+        assertThat(outAfter.getWithoutDefault("tag")).isNull();
+        assertThat((String) outAfter.get("payload")).isEqualTo("{\"a\":5}");
+    }
+
+    @Test
+    @FixFor("debezium/dbz#3229")
+    void keepsNullValuesWithADefaultInsideSerializedStructs() {
+        smt.configure(Map.of(StringifyFields.FIELDS_CONFIG, "props"));
+        final Schema props = SchemaBuilder.struct().name("props")
+                .field("a", Schema.INT32_SCHEMA)
+                .field("b", SchemaBuilder.int32().optional().defaultValue(7).build())
+                .build();
+        final Schema schema = SchemaBuilder.struct().name("Value").field("props", props).build();
+        final Struct value = new Struct(schema).put("props", new Struct(props).put("a", 5));
+
+        final Struct out = (Struct) smt.apply(recordWith(schema, value)).value();
+
+        assertThat((String) out.get("props")).isEqualTo("{\"a\":5,\"b\":null}");
     }
 
     @Test

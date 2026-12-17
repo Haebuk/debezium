@@ -1,6 +1,222 @@
 # Change log
 
 All notable changes are documented in this file. Release numbers follow [Semantic Versioning](http://semver.org)
+## 3.8.0.Final
+December 17th 2026 [Detailed release notes](https://github.com/orgs/debezium/projects/5/views/6?filterQuery=status%3AReleased+iteration%3A3.8.0.Final)
+
+### New features since 3.8.0.CR1
+
+* Update the deep access handling via Direct URL in Platform UI [debezium/dbz#3317](https://github.com/debezium/dbz/issues/3317)
+* Support for vector datatype in SQL Server [DBZ-8481] [debezium/dbz#1208](https://github.com/debezium/dbz/issues/1208)
+* Allow the PostgreSQL connector to drain the replication stream when the server terminates its regular connection during shutdown [debezium/dbz#2951](https://github.com/debezium/dbz/issues/2951)
+
+
+### Breaking changes since 3.8.0.CR1
+
+* MySQL FLOAT4 default causes the connector to stop after streamed DDL [debezium/dbz#2762](https://github.com/debezium/dbz/issues/2762)
+
+
+### Fixes since 3.8.0.CR1
+
+* Signalling table DDL query field copy button does nothing [debezium/dbz#1910](https://github.com/debezium/dbz/issues/1910)
+* MongoDB - Fetcher remains open after the engine is closed (`running=false` waits for getMore to finish) [debezium/dbz#2809](https://github.com/debezium/dbz/issues/2809)
+* `time.precision.mode=structured` stops the connector on a temporal column with a `DEFAULT` [debezium/dbz#2821](https://github.com/debezium/dbz/issues/2821)
+* MariaDB: `ALTER COLUMN IF EXISTS ... SET DEFAULT` is not parsed, the default change is lost [debezium/dbz#3275](https://github.com/debezium/dbz/issues/3275)
+* Incremental snapshot: the position is lost when a connector stops again before the snapshot emits a row after a restart [debezium/dbz#3279](https://github.com/debezium/dbz/issues/3279)
+* Restore interrupt status in InterruptedException catch blocks [debezium/dbz#3307](https://github.com/debezium/dbz/issues/3307)
+* EnforceRecordSize truncate fills NULL columns with a truncated schema default [debezium/dbz#3311](https://github.com/debezium/dbz/issues/3311)
+* DebeziumEngineIT.shouldSerializeToAvro fails intermittently because the schema registry client now retries before failing [debezium/dbz#3321](https://github.com/debezium/dbz/issues/3321)
+* RecordsStreamProducerIT.shouldWarnWhenWalPositionSearchIsNotAdvancing fails when a transaction commits while the slot is being drained [debezium/dbz#3322](https://github.com/debezium/dbz/issues/3322)
+* A schema change can cause an incremental snapshot to skip the first chunk of a table [debezium/dbz#3324](https://github.com/debezium/dbz/issues/3324)
+
+
+### Other changes since 3.8.0.CR1
+
+* Consolidate the retry utilities around a single value-returning retry loop [debezium/dbz#2345](https://github.com/debezium/dbz/issues/2345)
+* Update Apache Avro in Cassandra connectors for CVE-2024-47561 [Critical] [debezium/dbz#2426](https://github.com/debezium/dbz/issues/2426)
+* Update maven used by maven wrapper to 3.9.12 [debezium/dbz#2517](https://github.com/debezium/dbz/issues/2517)
+* Remove community conditions for all texts in jdbc.adoc that refer to the Debezium 3.8.0.Alpha1 [debezium/dbz#2902](https://github.com/debezium/dbz/issues/2902)
+* Upgrade MongoDB Java driver to 5.17.0 [debezium/dbz#3304](https://github.com/debezium/dbz/issues/3304)
+
+
+## 3.8.0.CR1
+December 14th 2026 [Detailed release notes](https://github.com/orgs/debezium/projects/5/views/6?filterQuery=status%3AReleased+iteration%3A3.8.0.CR1)
+
+### New features since 3.8.0.Beta1
+
+* Introduce SQL Server 2025 Support [debezium/dbz#2589](https://github.com/debezium/dbz/issues/2589)
+* Oracle LogMiner: configure behavior when redo for a snapshot-boundary transaction is missing [debezium/dbz#2713](https://github.com/debezium/dbz/issues/2713)
+* CockroachDB connector: source.ts_ms should be the per-row commit time, not the last resolved checkpoint [debezium/dbz#2925](https://github.com/debezium/dbz/issues/2925)
+* Support Auth0 Device Authorization Flow on Debezium CLI [debezium/dbz#3075](https://github.com/debezium/dbz/issues/3075)
+* IAM support for the Debezium platform UI [debezium/dbz#3193](https://github.com/debezium/dbz/issues/3193)
+* SQL Server: delete and create events from one primary-key update share commit_lsn, change_lsn and event_serial_no (direct query mode); command_id is not exposed [debezium/dbz#3284](https://github.com/debezium/dbz/issues/3284)
+* Add support for Gemini Decisions [debezium/dbz#3288](https://github.com/debezium/dbz/issues/3288)
+
+
+### Breaking changes since 3.8.0.Beta1
+
+* IBMi Connector: Support retrieving RRN from journal entries [debezium/dbz#1795](https://github.com/debezium/dbz/issues/1795)
+
+
+### Fixes since 3.8.0.Beta1
+
+* RabbitMQ Native Stream: Configuration is not being used [DBZ-7909] [debezium/dbz#1289](https://github.com/debezium/dbz/issues/1289)
+* Debezium Platform: Pipeline log API giving 504 Gateway Time-out after initial couple of successfull request [debezium/dbz#1463](https://github.com/debezium/dbz/issues/1463)
+* LogMiner START row with an all-zero XID creates a phantom transaction that holds back the offset [debezium/dbz#2683](https://github.com/debezium/dbz/issues/2683)
+* Oracle streaming offsets omit snapshot_pending_tx, causing event loss after restart [debezium/dbz#2779](https://github.com/debezium/dbz/issues/2779)
+* Oracle LogMiner: ROLLBACK TO SAVEPOINT is not applied to an index-organized table; in 3.7.0 this also leaks earlier rows of other tables [debezium/dbz#2785](https://github.com/debezium/dbz/issues/2785)
+* IBMi: from.ccsid/to.ccsid override bypassed for CHAR/VARCHAR FOR BIT DATA columns during CDC streaming [debezium/dbz#2955](https://github.com/debezium/dbz/issues/2955)
+* IBM i connector does not apply configured truststore to secure journal connection [debezium/dbz#3187](https://github.com/debezium/dbz/issues/3187)
+* Oracle LogMiner: Potential O(n²) complexity when processing large numbers of unmatched rollback events causes streaming stalls [debezium/dbz#3192](https://github.com/debezium/dbz/issues/3192)
+* per-record-key routing defeats batching (throughput regression) [debezium/dbz#3210](https://github.com/debezium/dbz/issues/3210)
+* NPE with `dynamicpartitionrouting: partitionid` [debezium/dbz#3211](https://github.com/debezium/dbz/issues/3211)
+* Debezium Operator: the schema reference shows the annotation of a constrained field as its type [debezium/dbz#3213](https://github.com/debezium/dbz/issues/3213)
+* Decision SMT sends the column default instead of skipping a NULL state field [debezium/dbz#3215](https://github.com/debezium/dbz/issues/3215)
+* StringifyFields replaces NULL column values with the schema default [debezium/dbz#3229](https://github.com/debezium/dbz/issues/3229)
+* MySQL binlog client cannot read binary logs written with checksums after binlog_checksum changes [debezium/dbz#3235](https://github.com/debezium/dbz/issues/3235)
+* GeometryFormatTransformer and SwapGeometryCoordinates replace NULL with the column default [debezium/dbz#3268](https://github.com/debezium/dbz/issues/3268)
+* IBMi: ReceiverPagination reads past delayed journal head on receiver rollover, causing InvalidPositionException (CPF7054) [debezium/dbz#3281](https://github.com/debezium/dbz/issues/3281)
+* JDBC sink: Byte Buddy missing at runtime under the Quarkus 3.40 BOM (NoClassDefFoundError net/bytebuddy/...) [debezium/dbz#3282](https://github.com/debezium/dbz/issues/3282)
+* ConcurrentTransactionIT leaves the DBZ8924_1 and DBZ8924_2 tables behind in the Oracle test schema [debezium/dbz#3291](https://github.com/debezium/dbz/issues/3291)
+* OracleConnectorIT shouldSuccessfullyConnectAndStreamWithDatabaseUrl ignores the configured database host and port [debezium/dbz#3294](https://github.com/debezium/dbz/issues/3294)
+* PostgreSQL Alpine images fail to build [debezium/dbz#3295](https://github.com/debezium/dbz/issues/3295)
+* BlockingSnapshotIT#readsSchemaOnlyForSignaledTables fails on Oracle databases with extended strings [debezium/dbz#3299](https://github.com/debezium/dbz/issues/3299)
+* VectorToJsonConverter replaces NULL column values with the schema default [debezium/dbz#3300](https://github.com/debezium/dbz/issues/3300)
+
+
+### Other changes since 3.8.0.Beta1
+
+* Platform stage API client cleanup [debezium/dbz#2851](https://github.com/debezium/dbz/issues/2851)
+* Use the UBI8 OpenJDK 21 runtime image for the Debezium Server final stage [debezium/dbz#2427](https://github.com/debezium/dbz/issues/2427)
+* Remove skipping Avro validation in tests [debezium/dbz#3212](https://github.com/debezium/dbz/issues/3212)
+* Support Neo4j Kafka source connector 6.1 in the Neo4j converter for Kafka 4.4 compatibility [debezium/dbz#3310](https://github.com/debezium/dbz/issues/3310)
+
+
+## 3.8.0.Beta1
+December 8th 2026 [Detailed release notes](https://github.com/orgs/debezium/projects/5/views/6?filterQuery=status%3AReleased+iteration%3A3.8.0.Beta1)
+
+### New features since 3.8.0.Alpha2
+
+* Debezium Engine Quarkus Extension: add Schema Change Event Listener [DBZ-8963] [debezium/dbz#1350](https://github.com/debezium/dbz/issues/1350)
+* Debezium Bridge Extension [debezium/dbz#2194](https://github.com/debezium/dbz/issues/2194)
+* Support PostgreSQL 19 [debezium/dbz#2228](https://github.com/debezium/dbz/issues/2228)
+* Make ORA-01368 retriable [debezium/dbz#2813](https://github.com/debezium/dbz/issues/2813)
+* Operator should detect and report pod failures in DebeziumServer status conditions [debezium/dbz#2857](https://github.com/debezium/dbz/issues/2857)
+* Add a Snapshot Progress Indicator to the Pipeline Listing Page [debezium/dbz#2876](https://github.com/debezium/dbz/issues/2876)
+* Implement Oracle heap buffer based on DDD-11 [debezium/dbz#2935](https://github.com/debezium/dbz/issues/2935)
+* Move Oracle LogMiner processing to commit-time dispatch [debezium/dbz#2943](https://github.com/debezium/dbz/issues/2943)
+* Support YashanDB MySQL compatibility mode in the Debezium connector YashanDB [debezium/dbz#3014](https://github.com/debezium/dbz/issues/3014)
+* Register native reflection classes by interface in the Quarkus extension processors [debezium/dbz#3113](https://github.com/debezium/dbz/issues/3113)
+* Add a configurable pause between LogMiner mining passes [debezium/dbz#3116](https://github.com/debezium/dbz/issues/3116)
+* Implement integration with decision models like Jev [debezium/dbz#3125](https://github.com/debezium/dbz/issues/3125)
+* Oracle Testing Farm job does not capture the database container logs [debezium/dbz#3131](https://github.com/debezium/dbz/issues/3131)
+* Cache the Maven wrapper distribution in CI to avoid download failures [debezium/dbz#3144](https://github.com/debezium/dbz/issues/3144)
+* As a EmbeddedEngine user, I want it to shut down automatically after snapshot is done when snapshot.mode=initial_only [DBZ-1026] [debezium/dbz#195](https://github.com/debezium/dbz/issues/195)
+
+
+### Breaking changes since 3.8.0.Alpha2
+
+None
+
+
+### Fixes since 3.8.0.Alpha2
+
+* Smaller UI Fixes [debezium/dbz#3190](https://github.com/debezium/dbz/issues/3190)
+* Snapshot failing in finally, trying to close already-closed connections in pool [debezium/dbz#1886](https://github.com/debezium/dbz/issues/1886)
+* Add the description text to the Db2 connector in source and for the destination connectors [debezium/dbz#1966](https://github.com/debezium/dbz/issues/1966)
+* BaseSourceTask ignores RetriableException count of errors.max.retries [debezium/dbz#2009](https://github.com/debezium/dbz/issues/2009)
+* Debezium Server 3.6.0 image is missing org.apache.avro [debezium/dbz#2233](https://github.com/debezium/dbz/issues/2233)
+* PostgresConnector retries forever on an invalidated replication slot and never fails the task — connector/task status stays `RUNNING` indefinitely with no data flowing [debezium/dbz#2430](https://github.com/debezium/dbz/issues/2430)
+* Oracle: ORA-00310 during LogMiner ResultSet iteration is treated as end-of-batch; the skipped SCN range is never re-mined (silent data loss) [debezium/dbz#2504](https://github.com/debezium/dbz/issues/2504)
+* Unhandled corner case with LOB rollback behavior [debezium/dbz#2634](https://github.com/debezium/dbz/issues/2634)
+* CockroachDB connector: cockroachdb.changefeed.include.updated is described as column-level update information, but it is the commit timestamp option [debezium/dbz#2926](https://github.com/debezium/dbz/issues/2926)
+* CockroachDB connector: deduplication key uses the changefeed processing time, so re-emitted events are not deduplicated [debezium/dbz#2927](https://github.com/debezium/dbz/issues/2927)
+* Calling registry.stop() from a SnapshotCompleted observer causes deadlock and InterruptedException [debezium/dbz#2964](https://github.com/debezium/dbz/issues/2964)
+* MySQL source: table selector lists every database of the server and breaks the UI [debezium/dbz#3066](https://github.com/debezium/dbz/issues/3066)
+* MySQL DDL parsers reject valid empty hexadecimal literal X'' (including excluded tables) [debezium/dbz#3080](https://github.com/debezium/dbz/issues/3080)
+* Oracle LogMiner emits events out of order within a transaction when lob.enabled is true [debezium/dbz#3100](https://github.com/debezium/dbz/issues/3100)
+* OracleConnectorIT.shouldIgnoreAllTablesInExcludedSchemas times out on Oracle 21.3 during the first CATALOG_IN_REDO mining session [debezium/dbz#3124](https://github.com/debezium/dbz/issues/3124)
+* Oracle deferred transaction retention is not applied when the SCN-by-time lookup fails [debezium/dbz#3126](https://github.com/debezium/dbz/issues/3126)
+* Oracle 3.7 release notes and blog posts omit the NLS date format era suffix as a breaking change [debezium/dbz#3128](https://github.com/debezium/dbz/issues/3128)
+* Debezium Quarkus native image build fails because UUIDUtils holds a SecureRandom in a static field [debezium/dbz#3129](https://github.com/debezium/dbz/issues/3129)
+* Debezium CLI: `debezium init` templates put `topic.prefix` under sink instead of source [debezium/dbz#3130](https://github.com/debezium/dbz/issues/3130)
+* Debezium CLI: `debezium catalog list` fails to deserialize catalog components [debezium/dbz#3132](https://github.com/debezium/dbz/issues/3132)
+* Debezium Server 3.7+ no longer writes delete tombstones to Kafka (`tombstones.on.delete` is forced to false) [debezium/dbz#3133](https://github.com/debezium/dbz/issues/3133)
+* JDBC sink fails concurrent schema evolution on Oracle with ORA-01430 after a lock conflict [debezium/dbz#3134](https://github.com/debezium/dbz/issues/3134)
+* PostgresConnectorIT.testShouldFailTaskWhenRoleCannotLogin fails with decoderbufs because a leftover dbz_publication is never dropped [debezium/dbz#3135](https://github.com/debezium/dbz/issues/3135)
+* Oracle DDL parser fails on list partitions with more than two columns or more than one value tuple [debezium/dbz#3137](https://github.com/debezium/dbz/issues/3137)
+* Oracle re-select fallback check throws a NullPointerException when the error has no SQLException cause [debezium/dbz#3139](https://github.com/debezium/dbz/issues/3139)
+* Zerobus sink: after a flush times out, the shutdown waits for another flush timeout on each stream [debezium/dbz#3140](https://github.com/debezium/dbz/issues/3140)
+* InterruptedException catch blocks in SinkNotificationChannel and ChangeEventSourceCoordinator do not restore interrupt status [debezium/dbz#3141](https://github.com/debezium/dbz/issues/3141)
+* CockroachDB connector: changes that arrive before the first resolved timestamp are emitted as snapshot reads, and deletes get a null key [debezium/dbz#3142](https://github.com/debezium/dbz/issues/3142)
+* DebeziumLineageEmitterFactoryTest fails on Windows with InvalidPathException [debezium/dbz#3143](https://github.com/debezium/dbz/issues/3143)
+* NatsSchemaHistoryIntegrityIT.shouldTagAPublishWithAMessageId fails intermittently due to a subscribe/publish race [debezium/dbz#3145](https://github.com/debezium/dbz/issues/3145)
+* PostgreSQL read-only incremental snapshot stops for good after a restart when another transaction commits before the first heartbeat [debezium/dbz#3147](https://github.com/debezium/dbz/issues/3147)
+* Oracle XStream tests stall for 80 seconds when a connector is stopped during the capture restart that follows an attach [debezium/dbz#3148](https://github.com/debezium/dbz/issues/3148)
+* RecordsStreamProducerIT.shouldHandleToastedDateArrayColumn fails on PostgreSQL 19 with pgoutput because the array is no longer stored out of line [debezium/dbz#3149](https://github.com/debezium/dbz/issues/3149)
+* CockroachDB connector: incremental snapshot records carry source.snapshot=false instead of incremental [debezium/dbz#3151](https://github.com/debezium/dbz/issues/3151)
+* CockroachDB connector: inserts before the first resolved timestamp are emitted as snapshot reads, and scan rows after it as creates [debezium/dbz#3152](https://github.com/debezium/dbz/issues/3152)
+* CockroachDB connector: an error that cannot succeed on retry is retried forever while the task stays RUNNING [debezium/dbz#3153](https://github.com/debezium/dbz/issues/3153)
+* CockroachDB connector: cockroachdb.changefeed.sink.options cannot carry quoted option values [debezium/dbz#3154](https://github.com/debezium/dbz/issues/3154)
+* LogMinerEventRowTest fails on JDK EA due to Mockito thenThrow(Class) using Objenesis [debezium/dbz#3155](https://github.com/debezium/dbz/issues/3155)
+* CockroachDB connector: the reuse check takes a changefeed whose topic prefix starts with the connector's prefix for its own [debezium/dbz#3157](https://github.com/debezium/dbz/issues/3157)
+* CockroachDB connector: an event that cannot be processed is dropped although event.processing.failure.handling.mode is fail [debezium/dbz#3161](https://github.com/debezium/dbz/issues/3161)
+* CockroachDB connector: a table added to table.include.list is not captured after a restart while the existing changefeed keeps running [debezium/dbz#3158](https://github.com/debezium/dbz/issues/3158)
+* CockroachDB connector: with more than one changefeed the stored cursor can pass changes that one changefeed has not emitted [debezium/dbz#3159](https://github.com/debezium/dbz/issues/3159)
+* CockroachDB connector: a changefeed job that fails or is canceled goes unnoticed, and when_needed does not recover from an expired cursor in kafka mode [debezium/dbz#3162](https://github.com/debezium/dbz/issues/3162)
+* CockroachDB connector: two configurations start and then leave data out without an error [debezium/dbz#3160](https://github.com/debezium/dbz/issues/3160)
+* CockroachDB connector: errors without a specific SQLSTATE that no retry can fix are retried forever [debezium/dbz#3163](https://github.com/debezium/dbz/issues/3163)
+* CockroachDB connector: an invalid configuration or an unreachable database is accepted when the connector is created [debezium/dbz#3165](https://github.com/debezium/dbz/issues/3165)
+* CockroachDB connector: NullPointerException when a changefeed has to be created without cockroachdb.changefeed.sink.uri [debezium/dbz#3167](https://github.com/debezium/dbz/issues/3167)
+* Chronicle Queue storage does not release queue files on close() on Windows (temp dirs leak, ChronicleQueueProviderTest fails) [debezium/dbz#3168](https://github.com/debezium/dbz/issues/3168)
+* MariadbGtidEventDataDeserializer parses domainId and serverId as signed int, producing negative values for domain IDs, serverId ≥ 2^31 [debezium/dbz#3169](https://github.com/debezium/dbz/issues/3169)
+* Oracle RAC: ORA-00310 during LogMiner query causes connector task restart despite available archived redo log [debezium/dbz#3177](https://github.com/debezium/dbz/issues/3177)
+* Oracle DDL parser rejects NULL, DATE and mixed-type literals in list partition values [debezium/dbz#3179](https://github.com/debezium/dbz/issues/3179)
+* CockroachDB connector emits a delete for an update when the changefeed uses split_column_families [debezium/dbz#3181](https://github.com/debezium/dbz/issues/3181)
+* MySQL DdlNormalizer throws StackOverflowError on long quoted literals [debezium/dbz#3183](https://github.com/debezium/dbz/issues/3183)
+* JDBC sink snake_case naming style drops the underscore after a single digit (line1Address -> line_1address) [debezium/dbz#3194](https://github.com/debezium/dbz/issues/3194)
+* Read-only incremental snapshot: a failed chunk query during a round (e.g. ADD COLUMN) kills the connector with NPE or stalls the round forever [debezium/dbz#3197](https://github.com/debezium/dbz/issues/3197)
+* HeaderToValue caches the updated schema by value schema only, so a record with fewer headers breaks later records [debezium/dbz#3203](https://github.com/debezium/dbz/issues/3203)
+* OracleConnector - ParsingException: DDL statement couldn't be parsed [debezium/dbz#3207](https://github.com/debezium/dbz/issues/3207)
+* SQL Server connector hangs in a blocking snapshot when a "Capture Instance COMPLETED" notification goes through the sink channel [debezium/dbz#3224](https://github.com/debezium/dbz/issues/3224)
+* Oracle LogMiner emits the rows of a multi-row INSERT that was rolled back to a savepoint [debezium/dbz#3226](https://github.com/debezium/dbz/issues/3226)
+* Oracle LogMiner treats a transaction id without a sequence differently depending on the row type [debezium/dbz#3236](https://github.com/debezium/dbz/issues/3236)
+* JDBC sink: CockroachDB tests fail on main with PostgreSQL JDBC 42.7.15, move them to CockroachDB v25.4.22 [debezium/dbz#3239](https://github.com/debezium/dbz/issues/3239)
+* CockroachDB connector: with PostgreSQL JDBC 42.7.15 a task fails with a syntax error on CockroachDB patch releases that do not accept the operator of its catalog queries [debezium/dbz#3240](https://github.com/debezium/dbz/issues/3240)
+* CockroachDB connector: a changefeed option property that the connector refuses is accepted when the connector is created [debezium/dbz#3241](https://github.com/debezium/dbz/issues/3241)
+* CockroachDB connector: records of an incremental snapshot differ from the change events of the same rows, and keys of some types lose rows [debezium/dbz#3243](https://github.com/debezium/dbz/issues/3243)
+* CockroachDB connector emits an integer column with a sequence default as a string [debezium/dbz#3258](https://github.com/debezium/dbz/issues/3258)
+* JBang catalog build fails to compile DbzConfigLoaderTest after the Jackson 3 update [debezium/dbz#3263](https://github.com/debezium/dbz/issues/3263)
+
+
+### Other changes since 3.8.0.Alpha2
+
+* Add Blog Post Announcing Snapshot Progress Monitoring Support in the Platform [debezium/dbz#3191](https://github.com/debezium/dbz/issues/3191)
+* Update the Typescript in Platform [debezium/dbz#3070](https://github.com/debezium/dbz/issues/3070)
+* Update the Debezium Management Platform documentation on alerting [debezium/dbz#2971](https://github.com/debezium/dbz/issues/2971)
+* Switch pipeline log streaming client from WebSocket to SSE [debezium/dbz#3071](https://github.com/debezium/dbz/issues/3071)
+* Finalize MongoDB sink connector sink framework implementation incl documentation [debezium/dbz#1306](https://github.com/debezium/dbz/issues/1306)
+* Make VitessReplicationConnection event processor unit testable [debezium/dbz#1888](https://github.com/debezium/dbz/issues/1888)
+* add Debezium Server Native build into release process [debezium/dbz#2518](https://github.com/debezium/dbz/issues/2518)
+* Replace DB2 11.5 with 12.1 in test matrix [debezium/dbz#2561](https://github.com/debezium/dbz/issues/2561)
+* Bump transitive dependencies with published CVE fixes [debezium/dbz#2810](https://github.com/debezium/dbz/issues/2810)
+* Download from OCI component descriptors [debezium/dbz#2817](https://github.com/debezium/dbz/issues/2817)
+* Reduce connector heap when capturing many databases with identical table layouts [debezium/dbz#2874](https://github.com/debezium/dbz/issues/2874)
+* Move pipeline log streaming endpoint from WebSocket to SSE [debezium/dbz#3004](https://github.com/debezium/dbz/issues/3004)
+* Provide Debezium overlay BOM [debezium/dbz#3045](https://github.com/debezium/dbz/issues/3045)
+* [Oracle] Stabilize OracleConnectorIT [DBZ-9599] [debezium/dbz#1121](https://github.com/debezium/dbz/issues/1121)
+* CockroachDB connector: move tests to CockroachDB v25.4.21 [debezium/dbz#3150](https://github.com/debezium/dbz/issues/3150)
+* CockroachDB connector: connection.validation.timeout.seconds has no effect [debezium/dbz#3166](https://github.com/debezium/dbz/issues/3166)
+* update documentation for `CapturingEvent` in Quarkus [debezium/dbz#3170](https://github.com/debezium/dbz/issues/3170)
+* saga order-service doesn't build: root pom has version.kafka 3.9.2 [debezium/dbz#3172](https://github.com/debezium/dbz/issues/3172)
+* Saga example never completes: order-service fails with "Entity ConsumedMessage was not found" [debezium/dbz#3173](https://github.com/debezium/dbz/issues/3173)
+* Improve notification docs [debezium/dbz#3176](https://github.com/debezium/dbz/issues/3176)
+* Remove PostgreSQL 14 from support matrix [debezium/dbz#3178](https://github.com/debezium/dbz/issues/3178)
+* Build fails with "No connectors found in classpath" when the checkout path contains a space [debezium/dbz#3208](https://github.com/debezium/dbz/issues/3208)
+* Update PostgreSQL JDBC to 42.7.15 for security fixes [debezium/dbz#3219](https://github.com/debezium/dbz/issues/3219)
+* Allow overriding connector name and offset path of AbstractConnectorTest [debezium/dbz#3231](https://github.com/debezium/dbz/issues/3231)
+
+
 ## 3.8.0.Alpha2
 November 19th 2026 [Detailed release notes](https://github.com/orgs/debezium/projects/5/views/6?filterQuery=status%3AReleased+iteration%3A3.8.0.Alpha2)
 
